@@ -1,0 +1,14 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Internal generation request",
+  "type":"object",
+  "required":["fingerprint","tokens","max_tokens"],
+  "properties":{
+    "request_id":{"type":"string"},"attempt":{"type":"integer","minimum":0,"maximum":1},
+    "fingerprint":{"type":"string"},"tenant":{"type":"string","maxLength":64},
+    "tokens":{"type":"array","minItems":1,"maxItems":8192,"items":{"type":"integer","minimum":0}},
+    "max_tokens":{"type":"integer","minimum":1,"maximum":8192},
+    "timeout_ms":{"type":"integer","minimum":1,"maximum":300000}
+  },
+  "additionalProperties":false
+}

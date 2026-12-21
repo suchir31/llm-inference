@@ -1,0 +1,25 @@
+name: correctness
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  deterministic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.1'
+      - run: ./scripts/build.sh
+      - run: ./scripts/test.sh
+      - run: python3 -m unittest discover -s tests/unit -v
+      - run: cmake -S engine -B build-asan -DSANITIZE=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-asan -j 2 && ctest --test-dir build-asan --output-on-failure
+      - run: cmake -S engine -B build-tsan -DTSAN=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-tsan -j 2 && ctest --test-dir build-tsan --output-on-failure
+  real-cpu:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.1'
+      - run: REAL=ON BUILD=build-real ./scripts/build.sh
+      - run: build-real/engine_tests models/model.gguf

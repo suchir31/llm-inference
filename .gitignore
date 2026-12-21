@@ -1,0 +1,16 @@
+build*/
+.tools/
+third_party/
+models/*.gguf
+.run/
+__pycache__/
+*.pyc
+artifacts/
+bench/results/
+.vscode/
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+.aws/

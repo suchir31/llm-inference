@@ -1,0 +1,26 @@
+x-worker: &worker
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  command: [worker, --bind, 0.0.0.0, --port, '9001', --backend, fake]
+  restart: unless-stopped
+  mem_limit: 512m
+services:
+  worker1:
+    <<: *worker
+  worker2:
+    <<: *worker
+  worker3:
+    <<: *worker
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: [gateway, -listen, '0.0.0.0:8080', -workers, 'http://worker1:9001,http://worker2:9001,http://worker3:9001', -policy, prefix-load]
+    ports: ['127.0.0.1:8080:8080']
+    depends_on: [worker1, worker2, worker3]
+    mem_limit: 256m
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    volumes: ['./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    ports: ['127.0.0.1:9090:9090']

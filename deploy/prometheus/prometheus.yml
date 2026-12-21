@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 1s
+scrape_configs:
+  - job_name: gateway
+    static_configs:
+      - targets: ['gateway:8080']
+  - job_name: workers
+    static_configs:
+      - targets: ['worker1:9001', 'worker2:9001', 'worker3:9001']
