@@ -19,3 +19,4 @@ bench/results/
 /third_party
 /.tools
 /build-baseline-metal
+/dist

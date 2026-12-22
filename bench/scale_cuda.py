@@ -25,21 +25,31 @@ Stages, in order (each refuses to start if the previous one has not passed):
              -prefill-rate / -load-penalty for the whole matrix (no tuning after routing results)
   run        the matrix, repetition-major (all cells of rep 0, then rep 1, ...); stops before a run
              that would take the host past --budget-gpu-hours
+  pilot      2-GPU pilot (separate stage list, see PILOT below): preflight, build, validate, calibrate,
+             1 vs 2 workers at 8 requests each (ours least-loaded + llama-server), verdict; max 60 min
   summarize  per case: primary TTFT mean and p95; secondary TTFT p50, tok/s, prefix-hit rate;
              also TPOT/E2E; deltas vs ours round-robin, losses included
 
   python3 bench/scale_cuda.py all            # on the GPU host
   python3 bench/scale_cuda.py all --dry-run  # locally: Metal, 135M model, 1 worker per case, not performance
 
+PILOT (python3 bench/scale_cuda.py pilot [--dry-run]); rule fixed 2026-12-22 before any pilot:
+  PASS = 0 integration failures in validate and 0 failed requests; ours 2-worker tok/s >= 1.7 x
+  1-worker tok/s; client and gateway each average < 70% of one core in every run; pilot done
+  within 60 minutes of preflight. The pilot's calibration is the one-time routing calibration:
+  the full run adopts it (same GPU model required; otherwise it stops).
+
 ttft-aware routing is experimental and not part of this matrix.
 """
-import argparse, hashlib, json, os, pathlib, shutil, statistics, subprocess, sys, time, urllib.request
+import argparse, hashlib, json, os, pathlib, resource, shutil, socket, statistics, subprocess, sys, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'bench'))
 import p1_workloads  # noqa: E402
 
 PY = sys.executable
+# Toolchains installed by scripts/setup_cuda_host.sh live in ./.tools (Go, CMake venv) and CUDA in /usr/local/cuda.
+os.environ['PATH'] = os.pathsep.join([str(ROOT/'.tools/go/bin'), str(ROOT/'.tools/venv/bin'), '/usr/local/cuda/bin', os.environ.get('PATH', '')])
 MODEL = dict(name='SmolLM2-1.7B-Instruct Q4_K_M', license='Apache-2.0',
              url='https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/'
                  '2d4a76a30b4af41ecd395c35725ac11688d4cfe4/smollm2-1.7b-instruct-q4_k_m.gguf',
@@ -59,14 +69,17 @@ CASES = {
               workers=[4], per_worker=[4, 8], policies=['round-robin', 'prefix-load'], upstream=False, seed=700,
               rate={4: 6.0, 8: 10.0}),
 }
+PILOT_SCALING_MIN, PILOT_CPU_MAX_PCT, PILOT_MAX_H = 1.7, 70.0, 1.0
 RUN_OVERHEAD_S = 50   # start workers + load model + warm-up + stop + 10 s pause (assumed)
 SETUP_H = 0.9         # preflight + model download + two CUDA builds + validation + calibration (assumed)
+SETUP_H_AFTER_PILOT = 0.15  # same host after the pilot: incremental builds, validation; calibration adopted
 
 
 class Cfg:
     def __init__(self, a):
-        self.dry = a.dry_run
-        self.out = ROOT/('artifacts/scale-cuda-dryrun' if self.dry else 'artifacts/scale-cuda')
+        self.dry = a.dry_run; self.pilot = a.stage == 'pilot'
+        self.out = ROOT/('artifacts/scale-cuda' + ('-pilot' if self.pilot else '') + ('-dryrun' if self.dry else ''))
+        self.gpus = 2 if self.pilot else GPUS
         self.build = ROOT/('build-metal' if self.dry else 'build-cuda')
         self.upstream = ROOT/('build-baseline-metal' if self.dry else 'build-baseline-cuda')
         self.model = ROOT/('models/model.gguf' if self.dry else MODEL['path'])
@@ -77,6 +90,10 @@ class Cfg:
         self.reps = 1 if self.dry else a.reps
         self.requests = a.requests or (40 if self.dry else 300)
         self.budget = a.budget_gpu_hours
+        if self.pilot:  # Case B trace, 1 vs 2 workers x 8 requests, ours least-loaded + llama-server, 1 rep
+            self.cases = {'B': dict(CASES['B'], workers=[1, 2], per_worker=[8], policies=['least-loaded'])}
+            self.reps = 1; self.requests = a.requests or (40 if self.dry else 200)
+            self.budget = self.gpus * PILOT_MAX_H
         self.gateway_port, self.worker_port, self.up_port, self.dispatch_port = (8180, 9201, 9301, 8190)
         self.pause_s = 2 if self.dry else 10
 
@@ -108,21 +125,32 @@ def name(x):
     return f"{x['case']}-w{x['workers']}-c{x['concurrency']}-{x['system']}-{x['policy']}-r{x['rep']}"
 
 
+def pilot_gpu_hours_here(c):
+    """GPU-hours already used by a pilot on this same host (all GPUs billed), charged to the full budget."""
+    d = ROOT/('artifacts/scale-cuda-pilot' + ('-dryrun' if c.dry else ''))
+    if c.pilot or not (d/'pilot_verdict.json').exists() or not (d/'preflight.json').exists(): return 0.0
+    if json.loads((d/'preflight.json').read_text()).get('hostname') != socket.gethostname(): return 0.0
+    g = len(gpus()) or GPUS
+    return g * json.loads((d/'pilot_verdict.json').read_text())['elapsed_min'] / 60
+
+
 def run_seconds(c, x):
     return RUN_OVERHEAD_S + c.requests / (x['workers'] * c.cases[x['case']]['rate'][x['per_worker']])
 
 
 def estimate(c):
-    xs = cells(c); run_h = sum(run_seconds(c, x) for x in xs) / 3600; wall_h = run_h + SETUP_H
+    used = pilot_gpu_hours_here(c); setup = SETUP_H_AFTER_PILOT if used else SETUP_H
+    xs = cells(c); run_h = sum(run_seconds(c, x) for x in xs) / 3600; wall_h = run_h + setup
     for cname in c.cases:
         n = sum(x['case'] == cname for x in xs); h = sum(run_seconds(c, x) for x in xs if x['case'] == cname) / 3600
         print(f'case {cname}: {n} runs, {h:.2f} h')
-    print(f'runs: {len(xs)} ({c.reps} reps, {c.requests} requests each); run time {run_h:.2f} h + setup {SETUP_H} h = wall {wall_h:.2f} h')
-    print(f'GPU-hours on one {GPUS}-GPU host (all {GPUS} billed throughout): {GPUS*wall_h:.1f} (budget {c.budget})')
+    print(f'runs: {len(xs)} ({c.reps} reps, {c.requests} requests each); run time {run_h:.2f} h + setup {setup} h = wall {wall_h:.2f} h')
+    print(f'GPU-hours on one {c.gpus}-GPU host (all {c.gpus} billed throughout): {c.gpus*wall_h:.1f} (budget {c.budget})')
     print(f'assumptions: {RUN_OVERHEAD_S} s overhead per run; requests/s per worker ' +
           '; '.join(f"{k}: {v['rate']}" for k, v in c.cases.items()))
-    if not c.dry and GPUS*wall_h > c.budget:
-        sys.exit(f'STOP: estimate {GPUS*wall_h:.1f} GPU-hours exceeds the budget of {c.budget}')
+    if used: print(f'pilot on this host already used {used:.1f} GPU-hours; remaining budget {c.budget-used:.1f}')
+    if not c.dry and c.gpus*wall_h > c.budget - used:
+        sys.exit(f'STOP: estimate {c.gpus*wall_h:.1f} GPU-hours exceeds the remaining budget of {c.budget-used:.1f}')
     return len(xs), wall_h
 
 
@@ -153,10 +181,14 @@ def preflight(c):
     c.out.mkdir(parents=True, exist_ok=True); rep = {}
     if not c.dry:
         g = gpus(); rep['gpus'] = g
-        if len(g) < max(c.workers): sys.exit(f'need {max(c.workers)} GPUs, found {len(g)}: {g}')
+        need_gpus = max(w for k in c.cases.values() for w in k['workers'])
+        if len(g) < need_gpus: sys.exit(f'need {need_gpus} GPUs, found {len(g)}: {g}')
         ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES'); rep['host_ram_bytes'] = ram
-        # Machine spec: >= 64 GB system RAM (llama-server may hold 8 GiB of prompt cache per server, 32 GiB for four).
-        if ram < 64e9: sys.exit(f'host RAM {ram/1e9:.1f} GB < 64 GB required (llama-server prompt caches)')
+        # Machine spec: >= 64 GB system RAM (llama-server may hold 8 GiB of prompt cache per server, 32 GiB for four);
+        # the 2-GPU pilot needs >= 32 GB (2 x 8 GiB + headroom).
+        need = 32e9 if c.pilot else 64e9
+        if ram < need: sys.exit(f'host RAM {ram/1e9:.1f} GB < {need/1e9:.0f} GB required (llama-server prompt caches)')
+        rep['gpu0_name'] = g[0].split(',')[1].strip() if ',' in g[0] else g[0]
         for tool in ('cmake', 'nvcc', 'go', 'curl'):
             if not shutil.which(tool): sys.exit(f'missing tool: {tool}')
         m = ROOT/MODEL['path']
@@ -164,6 +196,7 @@ def preflight(c):
             sh(['curl', '-fL', '-o', str(m), MODEL['url']], check=True)
         if sha256(m) != MODEL['sha256']: sys.exit('model SHA-256 mismatch')
     rep['model'] = str(c.model); rep['model_sha256'] = sha256(c.model); rep['started'] = time.time()
+    rep['hostname'] = socket.gethostname()
     (c.out/'preflight.json').write_text(json.dumps(rep, indent=1)); print('preflight ok', rep.get('gpus', 'dry run'))
 
 
@@ -174,10 +207,12 @@ def build(c):
         print('build: dry run reuses build-metal and build-baseline-metal'); return
     logs = c.out/'build'; logs.mkdir(parents=True, exist_ok=True)
     steps = [
-        ['cmake', '-S', 'engine', '-B', str(c.build), '-DCMAKE_BUILD_TYPE=Release', '-DWITH_LLAMA=ON', '-DGGML_CUDA=ON'],
+        ['cmake', '-S', 'engine', '-B', str(c.build), '-DCMAKE_BUILD_TYPE=Release', '-DWITH_LLAMA=ON', '-DGGML_CUDA=ON',
+         '-DCMAKE_CUDA_ARCHITECTURES=native'],
         ['cmake', '--build', str(c.build), '-j'],
         ['cmake', '-S', 'third_party/llama.cpp', '-B', str(c.upstream), '-DCMAKE_BUILD_TYPE=Release', '-DGGML_CUDA=ON',
-         '-DLLAMA_BUILD_SERVER=ON', '-DLLAMA_BUILD_TESTS=OFF', '-DLLAMA_BUILD_EXAMPLES=OFF'],
+         '-DLLAMA_BUILD_SERVER=ON', '-DLLAMA_BUILD_TESTS=OFF', '-DLLAMA_BUILD_EXAMPLES=OFF',
+         '-DCMAKE_CUDA_ARCHITECTURES=native'],
         ['cmake', '--build', str(c.upstream), '--target', 'llama-server', '-j'],
         ['go', '-C', 'gateway', 'build', '-o', str(c.build/'gateway'), './cmd/gateway'],
     ]
@@ -296,6 +331,13 @@ def calibrate(c):
     the first), concurrency 1..16 (gateway admits 16, so requests beyond 8 queue at the worker as in
     a hotspot), mean TTFT vs requests in flight -> -load-penalty = slope."""
     out = c.out/'calibration.json'
+    pilot_cal = ROOT/('artifacts/scale-cuda-pilot' + ('-dryrun' if c.dry else ''))/'calibration.json'
+    if not c.pilot and pilot_cal.exists() and not out.exists():
+        cal = json.loads(pilot_cal.read_text()); here = json.loads((c.out/'preflight.json').read_text()).get('gpu0_name')
+        if not c.dry and cal.get('gpu0_name') != here:
+            sys.exit(f"STOP: pilot calibration was measured on {cal.get('gpu0_name')}, this host has {here}; needs a decision")
+        cal['adopted_from'] = str(pilot_cal); out.write_text(json.dumps(cal, indent=1))
+        print('calibration adopted from the pilot:', json.dumps(cal)); return
     if out.exists() and not c.dry:
         sys.exit(f'calibration already done ({out}); the rule allows one measurement: not repeating')
     if not (c.out/'validate/summary.json').exists(): sys.exit('calibrate refused: validate has not passed')
@@ -327,6 +369,7 @@ def calibrate(c):
     res = dict(prefill_ms_per_token=a, prefill_rate_tok_per_ms=(1/a if a > 0 else None), load_penalty_ms=b,
                uncached_range=[min(xs), max(xs)], prefill_points=len(xs), queue_mean_ttft_ms=means,
                measured=time.strftime('%Y-%m-%d %H:%M:%S'), dry_run=c.dry,
+               gpu0_name=json.loads((c.out/'preflight.json').read_text()).get('gpu0_name') if (c.out/'preflight.json').exists() else None,
                rule='one worker, measured once, set before the matrix; no tuning after routing results')
     out.write_text(json.dumps(res, indent=1)); print('calibration:', json.dumps(res))
     if a <= 0 or b < 0:
@@ -344,13 +387,14 @@ def run(c, resume):
     routing_flags = ['-prefill-rate', f"{cal['prefill_rate_tok_per_ms']:.4f}", '-load-penalty', f"{cal['load_penalty_ms']:.3f}"]
     pre = c.out/'preflight.json'
     started = json.loads(pre.read_text()).get('started', time.time()) if pre.exists() else time.time()
+    pilot_used = pilot_gpu_hours_here(c)
     log = c.out/'runs.jsonl'
     done = {json.loads(l)['name'] for l in log.read_text().splitlines() if '"ok"' in l} if resume and log.exists() else set()
     with log.open('a') as L:
         for x in cells(c):
             n = name(x)
             if n in done: continue
-            used = GPUS*((time.time()-started)/3600 + run_seconds(c, x)/3600)
+            used = c.gpus*((time.time()-started)/3600 + run_seconds(c, x)/3600) + pilot_used
             if not c.dry and used > c.budget:
                 print(f'STOP before {n}: would reach {used:.1f} GPU-hours (budget {c.budget})'); break
             d = c.out/'runs'/n; d.mkdir(parents=True, exist_ok=True)
@@ -369,7 +413,12 @@ def run(c, resume):
                         '--policy', f"{x['system']}-{x['policy']}", '--backend', 'upstream-cuda' if x['system'] == 'upstream' else 'worker-cuda',
                         '--output', str(d/'run')]
                 if x['system'] == 'upstream': args.append('--llama-server')
+                fpid = next(q['proc'].pid for q in procs if q['name'] == 'front')
+                ru0 = resource.getrusage(resource.RUSAGE_CHILDREN); f0 = cputime(fpid); t0 = time.time()
                 p = sh(args, capture_output=True, text=True)
+                el = time.time()-t0; ru1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+                rec['cpu_client_pct'] = 100*((ru1.ru_utime-ru0.ru_utime)+(ru1.ru_stime-ru0.ru_stime))/el
+                rec['cpu_front_pct'] = 100*(cputime(fpid)-f0)/el  # gateway (ours) or dispatcher (upstream); % of one core
                 if p.returncode:
                     (d/'run-stderr.txt').write_text(p.stderr); rec['status'] = f'run_failed:{p.returncode}'
                 else:
@@ -390,6 +439,38 @@ def run(c, resume):
             print(n, rec['status'], 'ttft mean/p95', rec.get('ttft_mean'), rec.get('ttft_p95'), 'tok/s', rec.get('output_tok_s'),
                   'hit', rec.get('cache_hit_token_ratio'), flush=True)
             time.sleep(c.pause_s)
+
+
+def cputime(pid):
+    t = subprocess.run(['ps', '-o', 'cputime=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
+    s = 0.0
+    for x in (t.replace('-', ':').split(':') if t else []): s = s*60 + float(x)
+    return s
+
+
+def pilot_verdict(c):
+    pre = json.loads((c.out/'preflight.json').read_text()); elapsed_h = (time.time()-pre['started'])/3600
+    v = json.loads((c.out/'validate/summary.json').read_text())
+    rs = {r['name']: r for r in (json.loads(l) for l in (c.out/'runs.jsonl').read_text().splitlines() if l.strip())}
+    ok = [r for r in rs.values() if r.get('status') == 'ok']
+    tok = {(r['system'], r['workers']): r['output_tok_s'] for r in ok}
+    scale = tok[('ours', 2)]/tok[('ours', 1)] if ('ours', 1) in tok and ('ours', 2) in tok else None
+    up = tok[('upstream', 2)]/tok[('upstream', 1)] if ('upstream', 1) in tok and ('upstream', 2) in tok else None
+    checks = {
+        'integration failures = 0': v['integration_failures'] == 0 and v.get('integration_comparisons', 0) > 0,
+        'all runs ok, 0 failed requests': len(ok) == len(rs) == 4 and all(r['successes'] == r['requests'] for r in ok),
+        f'ours scaling >= {PILOT_SCALING_MIN}x': scale is not None and scale >= PILOT_SCALING_MIN,
+        f'client CPU < {PILOT_CPU_MAX_PCT:.0f}% of a core': all(r.get('cpu_client_pct', 1e9) < PILOT_CPU_MAX_PCT for r in ok),
+        f'gateway/dispatcher CPU < {PILOT_CPU_MAX_PCT:.0f}% of a core': all(r.get('cpu_front_pct', 1e9) < PILOT_CPU_MAX_PCT for r in ok),
+        f'done within {PILOT_MAX_H*60:.0f} min': elapsed_h <= PILOT_MAX_H}
+    res = dict(checks=checks, ours_scaling=scale, upstream_scaling=up, elapsed_min=elapsed_h*60,
+               runs={n: {k: r.get(k) for k in ('status', 'output_tok_s', 'ttft_mean', 'ttft_p95', 'cache_hit_token_ratio',
+                                                 'cpu_client_pct', 'cpu_front_pct', 'successes', 'requests')} for n, r in rs.items()},
+               verdict=('NOT APPLICABLE (dry run: one Mac GPU shared by both workers)' if c.dry else
+                        'PASS' if all(checks.values()) else 'FAIL'))
+    (c.out/'pilot_verdict.json').write_text(json.dumps(res, indent=1))
+    for k, val in checks.items(): print(f"  {'ok  ' if val else 'FAIL'} {k}")
+    print(f"pilot: ours scaling {scale and round(scale, 2)}x, llama-server {up and round(up, 2)}x, {elapsed_h*60:.0f} min -> {res['verdict']}")
 
 
 def summarize(c):
@@ -429,7 +510,7 @@ def summarize(c):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('stage', choices=['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize', 'all'])
+    p.add_argument('stage', choices=['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize', 'all', 'pilot'])
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--reps', type=int, default=3)
     p.add_argument('--requests', type=int, default=0, help='requests per run (default 300; dry run 40)')
@@ -437,8 +518,11 @@ if __name__ == '__main__':
     p.add_argument('--budget-gpu-hours', type=float, default=16.0)
     p.add_argument('--resume', action='store_true')
     a = p.parse_args(); c = Cfg(a)
-    stages = ['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize'] if a.stage == 'all' else [a.stage]
+    stages = (['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize'] if a.stage == 'all' else
+              ['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize', 'pilot_verdict'] if a.stage == 'pilot'
+              else [a.stage])
     for s in stages:
         print(f'== {s}', flush=True)
         {'estimate': estimate, 'preflight': preflight, 'build': build, 'validate': validate, 'calibrate': calibrate,
+         'pilot_verdict': pilot_verdict,
          'run': lambda c: run(c, a.resume), 'summarize': summarize}[s](c)

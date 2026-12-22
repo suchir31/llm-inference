@@ -305,3 +305,14 @@ plus llama-server** (12 of 84 runs); Case A runs only at 4 workers. Estimate
 One host with >= 4 NVIDIA GPUs (>= 12 GB each) and **>= 64 GB system RAM**: each llama-server may hold
 up to 8 GiB of prompt cache (32 GiB for four), plus workers, client and OS. Preflight checks
 physical memory >= 64e9 bytes (64 GB) and stops otherwise.
+
+## Pilot and machine (2026-12-22)
+
+`python3 bench/scale_cuda.py pilot`: preflight, build, validate, calibrate (the one-time routing
+calibration), 1 vs 2 workers at 8 requests each on the Case B trace (ours least-loaded +
+llama-server), verdict. **PASS** (fixed before any pilot) = 0 integration failures and 0 failed
+requests; ours 2-worker tok/s >= 1.7x 1-worker; client and gateway each < 70% of one core in every
+run; within 60 minutes of preflight. Mac dry run: all stages ran; verdict not applicable
+(both workers share one Mac GPU; scaling 1.16x).
+Machine, setup and cost: [GPU_RUNBOOK.md](GPU_RUNBOOK.md) (AWS g6.12xlarge, pilot on 2 of its 4
+GPUs, then the full run on the same host; <= ~13 GPU-hours in total).
