@@ -263,7 +263,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		deadline, _ := ctx.Deadline()
 		remaining := time.Until(deadline).Milliseconds()
 		if remaining < 1 {
-			s.Router.Release(choice.URL)
+			s.Router.Finish(choice)
 			lastStatus = 504
 			lastCode = "deadline"
 			break
@@ -271,9 +271,11 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		body, _ := json.Marshal(map[string]any{"request_id": id, "attempt": attempt, "fingerprint": s.Router.Fingerprint, "tenant": tenant, "tokens": tokens, "max_tokens": q.MaxTokens, "timeout_ms": remaining})
 		req, _ := http.NewRequestWithContext(ctx, "POST", choice.URL+"/generate", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
+		dispatched := time.Now()
+		var ttftMS float64
 		res, err := s.Client.Do(req)
 		if err != nil {
-			s.Router.Release(choice.URL)
+			s.Router.Finish(choice)
 			if attempt == 0 {
 				s.retries.Add(1)
 			}
@@ -285,7 +287,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 				lastStatus = 502
 			}
 			res.Body.Close()
-			s.Router.Release(choice.URL)
+			s.Router.Finish(choice)
 			if lastStatus == 400 {
 				lastCode = "invalid_request"
 				break
@@ -330,6 +332,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 				lastCode = "invalid_worker_event"
 				break
 			}
+			if ttftMS == 0 {
+				ttftMS = float64(time.Since(dispatched).Microseconds()) / 1000
+				s.Router.FirstToken(choice)
+			}
 			raw, err := hex.DecodeString(e.Hex)
 			if err != nil {
 				lastCode = "invalid_worker_event"
@@ -362,8 +368,11 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		res.Body.Close()
-		s.Router.Release(choice.URL)
+		s.Router.Finish(choice)
 		if success {
+			if ttftMS > 0 {
+				s.Router.Observe(choice, ttftMS, terminal.QueueMS)
+			}
 			s.completed.Add(1)
 			s.reused.Add(uint64(terminal.Reused))
 			usage := map[string]int{"prompt_tokens": terminal.Prompt, "completion_tokens": terminal.Completion, "total_tokens": terminal.Prompt + terminal.Completion}

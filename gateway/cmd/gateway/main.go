@@ -7,7 +7,6 @@ import (
 	"llmcluster/gateway/internal/routing"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -23,27 +22,38 @@ func main() {
 	model := flag.String("model", "cluster-model", "public model name")
 	rate := flag.Float64("prefill-rate", 2, "measured prefill tokens/ms")
 	penalty := flag.Float64("load-penalty", 5, "load penalty ms")
+	servingConfig := flag.String("serving-config", "", "required worker serving_config (e.g. c128-b136-w1); empty disables the check")
+	workersFile := flag.String("workers-file", "", "optional reloadable membership file (overrides -workers)")
 	flag.Parse()
 	if *rate <= 0 || *penalty < 0 {
 		log.Fatal("invalid routing calibration")
 	}
-	urls := strings.Split(*workers, ",")
-	for _, v := range urls {
-		u, e := url.Parse(v)
-		if e != nil || u.Scheme != "http" || u.Host == "" {
-			log.Fatal("invalid worker URL")
+	var membership routing.Membership
+	urls, err := routing.ParseWorkers(strings.ReplaceAll(*workers, ",", "\n"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	membership = routing.Static(urls)
+	if *workersFile != "" {
+		membership = routing.File{Path: *workersFile}
+		if urls, err = membership.List(); err != nil {
+			log.Fatal(err)
 		}
 	}
 	r, err := routing.New(urls, *policy, *fingerprint)
 	if err != nil {
 		log.Fatal(err)
 	}
+	r.ServingConfig = *servingConfig
 	r.Rate = *rate
 	r.LoadPenalty = *penalty
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	r.Probe(ctx)
 	go r.Run(ctx)
+	if *workersFile != "" {
+		go r.Watch(ctx, membership, time.Second, func(e error) { log.Printf("membership unchanged: %v", e) })
+	}
 	a := api.New(r, *model)
 	server := &http.Server{Addr: *addr, Handler: a.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	go func() {

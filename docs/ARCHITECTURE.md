@@ -48,6 +48,11 @@ Full blocks have a cache reference plus active sequence references. Partial bloc
 
 The llama adapter uses the pinned public legacy `llama_batch` interface because it exposes explicit per-token logits indexing. These calls are deprecated but still present in the pinned revision; migrating to its new opaque batch API requires another API audit. Greedy logits are copied to a sampled token before the next backend call. Cached sequence copying shares llama-owned memory; no reference block table controls it. Any nonzero decode result quarantines the context and takes the worker out of readiness; recovery requires process restart. It never continues generation from uncertain state.
 
+Phase 2 adds a separate correctness path: `upstream_chunk_repro` (minimal pair)
+and `numerical_repro` (matrix) link directly to upstream `llama`, without the
+cluster library or adapter. They isolate upstream execution from serving logic;
+they do not change worker runtime settings. See [P0 findings](PHASE2_P0_REPORT.md).
+
 ## Tokenization and routing
 
 The gateway requests token IDs from a healthy compatible worker's `/tokenize` endpoint. This worker applies the pinned model template and tokenizer (including its conditional default system message); fake/reference use ChatML-like text and a byte tokenizer. The router then computes identical 16-token prefix hashes and forwards token IDs, fingerprint, tenant, output bound, request ID, attempt number and remaining timeout. No raw prompts appear in health summaries or ordinary logs.

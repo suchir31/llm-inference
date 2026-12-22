@@ -130,3 +130,28 @@ func TestExclusionAndDraining(t *testing.T) {
 		t.Fatal(c, e)
 	}
 }
+
+func TestServingConfigMismatchIneligible(t *testing.T) {
+	r, e := New([]string{"a", "b"}, "round-robin", "m")
+	if e != nil {
+		t.Fatal(e)
+	}
+	r.ServingConfig = "c128-b136-w1"
+	r.Update("a", Status{Generation: "g", Fingerprint: "m", Ready: true, Available: 4096, ServingConfig: "c32-b128-w0"}, nil)
+	r.Update("b", Status{Generation: "g", Fingerprint: "m", Ready: true, Available: 4096, ServingConfig: "c128-b136-w1"}, nil)
+	for i := 0; i < 4; i++ {
+		if got := choose(t, r, nil).URL; got != "b" {
+			t.Fatalf("mismatched worker chosen: %s", got)
+		}
+	}
+	r.Update("b", Status{Generation: "g", Fingerprint: "m", Ready: true, Available: 4096, ServingConfig: "c32-b128-w0"}, nil)
+	if _, err := r.Choose(nil, "m/t", nil); err == nil {
+		t.Fatal("expected no eligible worker when every config mismatches")
+	}
+	// Check disabled: any config is eligible (backwards compatible default).
+	r.ServingConfig = ""
+	r.Update("a", Status{Generation: "g", Fingerprint: "m", Ready: true, Available: 4096, ServingConfig: "c32-b128-w0"}, nil)
+	if _, err := r.Choose(nil, "m/t", nil); err != nil {
+		t.Fatalf("check disabled but no worker: %v", err)
+	}
+}

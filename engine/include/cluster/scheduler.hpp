@@ -59,6 +59,12 @@ struct Request {
 };
 struct Config {
     size_t slots = 8, queue = 32, context = 2048, budget = 128, chunk = 32;
+    // P3 (2026-12-22): when true, a prefill is scheduled only if its whole next chunk
+    // (min(chunk, remaining prompt)) fits in the step's remaining budget; otherwise it waits
+    // for a later step. Requires budget >= chunk + slots so the first prefill always fits next
+    // to a full set of decoders. When false (legacy, default), a prefill takes whatever budget
+    // is left, so chunk sizes vary with the number of decoders (kept for P0.2/P1 baselines).
+    bool whole_chunks = false;
 };
 class Scheduler {
     struct Sequence {
@@ -73,6 +79,7 @@ class Scheduler {
     Backend &backend_;
     Config cfg_;
     std::mutex mutex_;
+    std::condition_variable work_cv_;
     std::deque<std::shared_ptr<Request>> pending_;
     std::vector<Sequence> active_;
     size_t cursor_ = 0;
@@ -92,6 +99,8 @@ class Scheduler {
     Scheduler(Backend &b, Config cfg = {}) : backend_(b), cfg_(cfg) {
         if (!cfg.slots || !cfg.queue || !cfg.context || cfg.budget < cfg.slots || !cfg.chunk)
             throw std::invalid_argument("scheduler configuration");
+        if (cfg.whole_chunks && cfg.budget < cfg.chunk + cfg.slots)
+            throw std::invalid_argument("whole_chunks requires budget >= chunk + slots");
     }
     ~Scheduler() {
         shutdown();
@@ -111,6 +120,7 @@ class Scheduler {
             throw std::runtime_error("overloaded");
         pending_.push_back(r);
         queued = pending_.size();
+        work_cv_.notify_one();
         return r;
     }
     std::shared_ptr<Request> submit_tokens(std::vector<Token> input, std::string ns,
@@ -131,7 +141,23 @@ class Scheduler {
             throw std::runtime_error("overloaded");
         pending_.push_back(r);
         queued = pending_.size();
+        work_cv_.notify_one();
         return r;
+    }
+    // Owner thread only. Returns immediately when there is work; otherwise blocks until a
+    // submission, drain/shutdown, or `max` elapses (bounds cancellation/deadline/status latency).
+    void wait_for_work(std::chrono::milliseconds max) {
+        std::unique_lock lock(mutex_);
+        if (!active_.empty() || !pending_.empty() || draining)
+            return;
+        work_cv_.wait_for(lock, max, [&] { return !pending_.empty() || draining.load(); });
+    }
+    // Measured head-of-line wait: age of the oldest request not yet admitted (0 if none).
+    double pending_age_ms() {
+        std::lock_guard lock(mutex_);
+        if (pending_.empty())
+            return 0;
+        return std::chrono::duration<double, std::milli>(Clock::now() - pending_.front()->created).count();
     }
     void tick() {
         // Only the owner thread calls tick/shutdown; submit and cancellation may run concurrently.
@@ -194,7 +220,11 @@ class Scheduler {
             auto &s = active_[i];
             if (s.state != State::prefill)
                 continue;
-            size_t n = std::min({cfg_.chunk, s.tokens.size() - s.pos, cfg_.budget - batch.size()});
+            size_t want = std::min(cfg_.chunk, s.tokens.size() - s.pos);
+            size_t room = cfg_.budget - batch.size();
+            if (cfg_.whole_chunks && want > room)
+                continue; // whole chunk does not fit this step; rotation gives it priority later
+            size_t n = std::min(want, room);
             counts[i] = n;
             for (size_t j = 0; j < n; ++j)
                 batch.push_back(
@@ -243,6 +273,7 @@ class Scheduler {
     }
     void shutdown() {
         draining = true;
+        work_cv_.notify_all();
         std::lock_guard lock(mutex_);
         for (auto &r : pending_)
             r->finish({"error", "", "shutdown"});
