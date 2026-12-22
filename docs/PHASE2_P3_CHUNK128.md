@@ -33,6 +33,8 @@ Analysis: `python3 bench/p3_numeric.py RESULTS.jsonl`.
 
 ## Results
 
+**Retained prompts: 4** in every run here ([RETAINED_PROMPTS.md](RETAINED_PROMPTS.md)).
+
 ### 1. Scheduler (`engine/include/cluster/scheduler.hpp`)
 
 New opt-in `Config::whole_chunks` (default `false`; worker `--whole-chunks on|off`,

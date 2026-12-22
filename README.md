@@ -47,6 +47,8 @@ Python 3.9+ and Git. Tests: `./scripts/test.sh`. Manual lifecycle:
 
 ## Results
 
+**Retained prompts: 4** (all results on this Mac use 4 retained prompts per worker; the `--retained` flag exists, R = 8 not accepted, cause not established: [RETAINED_PROMPTS.md](docs/RETAINED_PROMPTS.md)). **llama-server rows used `--cache-ram 0`** (its RAM prompt cache off; the pinned default is 8192 MiB), so its reuse was idle-slot only.
+
 Apple M5 (16 GiB, fanless), Metal, SmolLM2-135M Q4_K_M. Closed loop, concurrency 4
 (sequential: 1), prompts ~273 tokens with 50% shared prefix, 32 output tokens, cold
 cache. Each row: **3 valid runs × 200 requests = 600 requests**, 0 failures; runs

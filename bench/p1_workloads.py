@@ -6,18 +6,27 @@ import json
 import random
 
 
-def make_trace(count, seed=42, overlap=.5, length='medium', popularity='uniform', kind='plain', tenants=4):
-    if not 0<=overlap<=1 or count<1 or tenants<1:
+def make_trace(count, seed=42, overlap=.5, length='medium', popularity='uniform', kind='plain', tenants=4,
+               groups=None, shared_words=None, unique_words=None, tenant_mode='id'):
+    """groups/shared_words/unique_words (routing plan, 2026-12-22): explicit group count and word
+    counts (Case B: 24 groups, ~1,000-token prefix). tenant_mode 'group' gives each group its own
+    tenant ('bench-g<group>'): the gateway's cache namespace is per tenant, so with 'id' a group's
+    prefix is shared only by requests of the same tenant. Defaults reproduce earlier traces exactly."""
+    if not 0<=overlap<=1 or count<1 or tenants<1 or tenant_mode not in ('id','group'):
         raise ValueError('invalid trace bounds')
+    explicit=shared_words is not None
+    if explicit and (unique_words is None or shared_words<1 or unique_words<1):
+        raise ValueError('shared_words and unique_words go together')
     rng=random.Random(seed)
     sizes={'short':24,'medium':128,'long':640}
     rows=[]
     for i in range(count):
         n=sizes[rng.choice(list(sizes))] if kind=='mixed' else sizes[length]
-        groups=8 if popularity=='zipf' else 4
-        group=rng.choices(range(groups),weights=[1/(j+1)**1.2 for j in range(groups)])[0] if popularity=='zipf' else i%groups
-        if kind=='shift' and i>=count//2:group+=groups
-        shared=int(n*overlap)
+        if explicit:n=shared_words+unique_words
+        n_groups=groups or (8 if popularity=='zipf' else 4)
+        group=rng.choices(range(n_groups),weights=[1/(j+1)**1.2 for j in range(n_groups)])[0] if popularity=='zipf' else i%n_groups
+        if kind=='shift' and i>=count//2:group+=n_groups
+        shared=shared_words if explicit else int(n*overlap)
         common=('Topic '+str(group)+': the observatory records wind and rainfall each evening. ').split()
         words=[common[j%len(common)] for j in range(shared)]
         # Unique text begins immediately when requested shared-content overlap is zero.
@@ -29,7 +38,7 @@ def make_trace(count, seed=42, overlap=.5, length='medium', popularity='uniform'
             messages += [dict(role='assistant',content='The observations describe local weather conditions.'),
                          dict(role='user',content='Give a practical implication in two sentences.')]
         budget=rng.choice([16,32,64,128]) if kind=='mixed' else 32
-        rows.append(dict(id=i,group=group,tenant='bench-'+str(i%tenants),messages=messages,max_tokens=budget,
+        rows.append(dict(id=i,group=group,tenant='bench-g'+str(group) if tenant_mode=='group' else 'bench-'+str(i%tenants),messages=messages,max_tokens=budget,
                          requested_content_overlap=overlap,content_words=n,
                          prompt_sha256=hashlib.sha256(json.dumps(messages,sort_keys=True).encode()).hexdigest()))
     return rows

@@ -23,6 +23,10 @@ func main() {
 	rate := flag.Float64("prefill-rate", 2, "measured prefill tokens/ms")
 	penalty := flag.Float64("load-penalty", 5, "load penalty ms")
 	servingConfig := flag.String("serving-config", "", "required worker serving_config (e.g. c128-b136-w1); empty disables the check")
+	workerSlots := flag.Int("worker-slots", 8, "slots per worker (must match the workers' --slots)")
+	maxActive := flag.Int("max-active", 0, "max concurrently streaming requests; 0 = workers x worker-slots")
+	maxQueue := flag.Int("max-queue", 16, "max requests waiting for an active slot before 429")
+	tenantLimit := flag.Int("tenant-limit", 8, "max admitted requests per tenant")
 	workersFile := flag.String("workers-file", "", "optional reloadable membership file (overrides -workers)")
 	flag.Parse()
 	if *rate <= 0 || *penalty < 0 {
@@ -54,7 +58,17 @@ func main() {
 	if *workersFile != "" {
 		go r.Watch(ctx, membership, time.Second, func(e error) { log.Printf("membership unchanged: %v", e) })
 	}
-	a := api.New(r, *model)
+	limits := api.SlotLimits(len(urls), *workerSlots)
+	if *maxActive > 0 {
+		limits.MaxActive = *maxActive
+	}
+	limits.MaxQueue, limits.TenantLimit = *maxQueue, *tenantLimit
+	if err := limits.Validate(); err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("admission limits: max-active %d, max-queue %d, tenant-limit %d (workers %d x slots %d)",
+		limits.MaxActive, limits.MaxQueue, limits.TenantLimit, len(urls), limits.WorkerSlots)
+	a := api.NewWithLimits(r, *model, limits)
 	server := &http.Server{Addr: *addr, Handler: a.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	go func() {
 		<-ctx.Done()

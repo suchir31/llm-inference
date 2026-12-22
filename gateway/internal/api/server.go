@@ -45,13 +45,53 @@ type Server struct {
 	Client                                                               *http.Client
 	Timeout                                                              time.Duration
 	active, waiting                                                      chan struct{}
+	tenantLimit                                                          int
 	mu                                                                   sync.Mutex
 	tenants                                                              map[string]int
 	requests, rejections, retries, interruptions, completed, reused, ids atomic.Uint64
 }
 
+// Limits bounds gateway admission. MaxActive requests stream concurrently; up to
+// MaxQueue more wait for a slot; beyond that, requests are rejected (429). A tenant may
+// hold at most TenantLimit admitted (active or waiting) requests.
+type Limits struct {
+	MaxActive, MaxQueue, TenantLimit int
+	// WorkerSlots sizes per-worker HTTP connection reuse (one connection per slot).
+	WorkerSlots int
+}
+
+// LegacyLimits are the values that were hard-coded before 2026-12-22.
+var LegacyLimits = Limits{MaxActive: 24, MaxQueue: 16, TenantLimit: 8, WorkerSlots: 8}
+
+// SlotLimits sets MaxActive to the cluster's total worker slots, so the gateway never
+// holds back requests that the workers could run; queue and tenant limits keep the
+// legacy values.
+func SlotLimits(workers, slotsPerWorker int) Limits {
+	l := LegacyLimits
+	l.MaxActive = workers * slotsPerWorker
+	l.WorkerSlots = slotsPerWorker
+	return l
+}
+
+func (l Limits) Validate() error {
+	if l.MaxActive < 1 || l.MaxQueue < 0 || l.TenantLimit < 1 || l.WorkerSlots < 1 {
+		return fmt.Errorf("invalid admission limits %+v", l)
+	}
+	return nil
+}
+
+// New keeps the legacy limits (used by tests and older callers).
 func New(r *routing.Router, model string) *Server {
-	return &Server{Router: r, Model: model, Timeout: 30 * time.Second, Client: &http.Client{Transport: &http.Transport{MaxIdleConns: 64, MaxIdleConnsPerHost: 16, ResponseHeaderTimeout: 5 * time.Second}}, active: make(chan struct{}, 24), waiting: make(chan struct{}, 16), tenants: map[string]int{}}
+	return NewWithLimits(r, model, LegacyLimits)
+}
+
+func NewWithLimits(r *routing.Router, model string, l Limits) *Server {
+	perHost := max(16, 2*l.WorkerSlots)
+	transport := &http.Transport{MaxIdleConns: max(64, 2*(l.MaxActive+l.MaxQueue)), MaxIdleConnsPerHost: perHost,
+		ResponseHeaderTimeout: 5 * time.Second}
+	return &Server{Router: r, Model: model, Timeout: 30 * time.Second, Client: &http.Client{Transport: transport},
+		active: make(chan struct{}, l.MaxActive), waiting: make(chan struct{}, l.MaxQueue),
+		tenantLimit: l.TenantLimit, tenants: map[string]int{}}
 }
 func (s *Server) Handler() http.Handler {
 	m := http.NewServeMux()
@@ -80,7 +120,7 @@ func writeError(w http.ResponseWriter, status int, code, msg string) {
 }
 func (s *Server) admit(ctx context.Context, tenant string) bool {
 	s.mu.Lock()
-	if s.tenants[tenant] >= 8 {
+	if s.tenants[tenant] >= s.tenantLimit {
 		s.mu.Unlock()
 		return false
 	}

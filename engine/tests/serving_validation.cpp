@@ -2,6 +2,8 @@
 // Usage: serving_validation MODEL FIXTURES GPU [F32_CONTROL=0] [CHUNK=32]
 // CHUNK != 32 (P3, 2026-12-22): every scenario that used chunk 32 uses CHUNK; both contexts
 // use n_batch = n_ubatch = max(128, 2*CHUNK) so mixed_batch fits; adds chunk32_vs_chunkN.
+// RETAINED (routing plan, 2026-12-22): adapter and harness mirror keep RETAINED whole prompts;
+// Direct uses n_seq_max = 8+RETAINED and n_ctx = (8+RETAINED)*2048 like the adapter. Default 4.
 // Production mode (Check 1, 2026-12-22): ... CHUNK BATCH WHOLE, e.g. 128 136 1: n_batch = n_ubatch =
 // adapter budget = BATCH; WHOLE=1 applies the scheduler's whole-chunk rule to the mixed_batch
 // neighbour and adds prefill/decode with 3 and 7 active decoders (decode tokens first, as the
@@ -21,9 +23,10 @@ public:
     std::unique_ptr<cluster::Backend> adapter;
     int integration_rows=0,integration_failures=0,evictions=0;
     double worst_integration=0;
-    Pair(const std::string &model,int gpu,bool control,int batch=128):
-        direct(model,gpu,batch,control?0:-1,control,2048,nullptr,batch) {
-        if(!control) {adapter=cluster::make_llama(model,8,2048,batch,gpu,true);adapter->capture_scores(true);}
+    int retained;
+    Pair(const std::string &model,int gpu,bool control,int batch=128,int retained_=4):
+        direct(model,gpu,batch,control?0:-1,control,2048,nullptr,batch,8+retained_),retained(retained_) {
+        if(!control) {adapter=cluster::make_llama(model,8,2048,batch,gpu,true,retained);adapter->capture_scores(true);}
     }
     int begin(int id,const Tokens &tokens,const std::string &ns) {
         direct.remove(id);
@@ -57,7 +60,7 @@ public:
         if(adapter) adapter->retain(id,tokens,ns);
         for(auto &s:saved) if(s.ns==ns && s.tokens==tokens) {s.age=++age;return;}
         int cache_id=8+int(saved.size());
-        if(saved.size()==4) {
+        if(int(saved.size())==retained) {
             auto it=std::min_element(saved.begin(),saved.end(),[](auto &a,auto &b){return a.age<b.age;});
             cache_id=it->id;direct.remove(cache_id);saved.erase(it);++evictions;
         }
@@ -68,7 +71,7 @@ public:
 };
 struct Result {Tokens generated;std::vector<Scores> logits;int reused=0;bool eos=false;};
 
-static int g_chunk=32,g_batch=128;static bool g_whole=false;
+static int g_chunk=32,g_batch=128,g_retained=4;static bool g_whole=false;
 static Result generate(Pair &p,const Tokens &tokens,const std::string &ns,int chunk,int limit,bool parallel=false,int id=0,bool churn=false) {
     Result result;int pos=p.begin(id,tokens,ns);result.reused=pos;
     auto other=tokens;std::reverse(other.begin(),other.end());
@@ -144,15 +147,16 @@ static Result with_decoders(Pair &p,const Tokens &tokens,const std::string &ns,i
 }
 int main(int argc,char **argv) {
  try {
-    check(argc>=4 && argc<=8,"usage: serving_validation MODEL FIXTURES GPU [F32_CONTROL] [CHUNK] [BATCH] [WHOLE]");
+    check(argc>=4 && argc<=9,"usage: serving_validation MODEL FIXTURES GPU [F32_CONTROL] [CHUNK] [BATCH] [WHOLE] [RETAINED]");
     bool control=argc>=5 && std::stoi(argv[4])!=0;
     const int C=argc>=6?std::stoi(argv[5]):32;check(C>=1 && C<=1024,"chunk range");g_chunk=C;
     const int batch=argc>=7?std::stoi(argv[6]):std::max(128,2*C);check(batch>=C,"batch >= chunk");g_batch=batch;
     g_whole=argc>=8 && std::stoi(argv[7])!=0;
     if(g_whole) check(batch>=C+8,"whole chunks require batch >= chunk + slots(8)");
+    g_retained=argc>=9?std::stoi(argv[8]):4;check(g_retained>=1 && g_retained<=16,"retained range");
     std::ifstream f(argv[2]);check(bool(f),"fixture file");json input;f>>input;
-    Pair pair(argv[1],std::stoi(argv[3]),control,batch);
-    if(C!=32) std::cout<<json{{"type","config"},{"chunk",C},{"n_batch",batch},{"n_ubatch",batch},{"adapter_budget",batch},{"whole_chunks",g_whole}}<<'\n';
+    Pair pair(argv[1],std::stoi(argv[3]),control,batch,g_retained);
+    if(C!=32 || g_retained!=4) std::cout<<json{{"type","config"},{"chunk",C},{"n_batch",batch},{"n_ubatch",batch},{"adapter_budget",batch},{"whole_chunks",g_whole},{"retained",g_retained}}<<'\n';
     int comparisons=0,failures=0,token_failures=0;
     Tokens previous_conversation;
     auto compare=[&](const std::string &fixture,const std::string &name,const Result &ref,const Result &candidate) {

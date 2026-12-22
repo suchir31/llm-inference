@@ -17,6 +17,9 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 | P4 membership + faults | ✅ Done. Reloadable membership; real-worker fault tests 6/6 | `artifacts/phase2-p4/real-faults.json` |
 | P5 physical KV | ✅ Feasibility report only; no paging rewrite recommended | [P5 report](PHASE2_P5_KV_FEASIBILITY.md) |
 | P6 multi-host + soak | 🟡 Multi-host documented, **not executed** (one machine); overnight 7 h soak on 32/128 scheduled 2026-12-22 23:00 (`artifacts/phase2-p6/soak-overnight-32-128/`); functional smoke soak passed | [MULTI_HOST.md](MULTI_HOST.md), `bench/p6_soak.py` |
+| Gateway limits + fake pacing (branch `fix/gateway-limits-pacing`) | ✅ On branch, not merged. `-max-active` (default workers × slots), `-max-queue`, `-tenant-limit`; worker HTTP pool scales with slots; `--tick-ms` on a fixed clock. Free bottleneck test **PASS**: 4 workers 91.3% of ideal at 500 tok/s (was 59.4%), TTFT p95 46 ms (was 2,553 ms). Only P1 load-stage concurrency-32 runs were affected | `artifacts/bottleneck/`, [P1 report](PHASE2_P1_REPORT.md) |
+| Retained prompts | `--retained` flag, **default 4**; R = 8 **not accepted, cause not established** (margin change 0.0228 > 0.018982 in 3 scenarios). **All Mac results: 4 retained** | [RETAINED_PROMPTS.md](RETAINED_PROMPTS.md) |
+| Routing workload (GPU plan, R = 4) | 📝 Plan + Mac dry run; nothing rented. Gate passed (prefix-load +22/+41 pt over RR) with tenant = group (confirmed); llama-server at its default `--cache-ram 8192` (confirmed; earlier runs: 0); routing calibrated once on one worker before the matrix; hotspot simulation; 84 runs, est. 12.1 GPU-h (guard 16); host >= 64 GB RAM | [ROUTING_WORKLOAD_PLAN.md](ROUTING_WORKLOAD_PLAN.md) |
 | CUDA scaling test | 🟡 Prepared, **not run** (needs approval to rent GPUs); local Metal dry run passes all stages | `bench/scale_cuda.py`, `artifacts/scale-cuda-dryrun/` |
 | P7 final report | ⏳ Not started | |
 | Release (M4) | ❌ Not release-ready | |
@@ -27,7 +30,7 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 |---|---|---|
 | Deterministic C++ (`build/engine_tests`) | 28 passed, 0 failed | `./scripts/test.sh` |
 | Real-model C++ (`build-real/engine_tests models/model.gguf`) | 29 passed, **1 failed** (M1, 0.882731, expected) | see REPRODUCIBILITY.md |
-| Go gateway (`go test -race`) | 36 passed, 0 failed | `./scripts/test.sh` |
+| Go gateway (`go test -race`) | 36 passed, 0 failed (branch: 41, with 5 limit tests incl. subtests) | `./scripts/test.sh` |
 | Process integration | 10 passed, 0 failed | `./scripts/test.sh` |
 | Python harness unit tests | 30 passed, 0 failed | `./scripts/test.sh` |
 | Held-out numerical, default 32/128 (Metal) | `results.jsonl` byte-identical to P0.2 (38 strict failures, 2 trajectory changes, 0 integration failures, as accepted) | `artifacts/phase2-p3/check1-default/` |

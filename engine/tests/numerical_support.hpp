@@ -80,11 +80,11 @@ public:
     const llama_vocab *vocab;
     std::map<int,Scores> scores;
     Direct(const std::string &path,int gpu=0,int ubatch=128,int flash=-1,bool f32=false,
-           int context=512,Trace *trace=nullptr,int n_batch=128) {
+           int context=512,Trace *trace=nullptr,int n_batch=128,int n_seq=12) {
         llama_backend_init();auto mp=llama_model_default_params();mp.n_gpu_layers=gpu;
         model.reset(llama_model_load_from_file(path.c_str(),mp));check(bool(model),"model");
         vocab=llama_model_get_vocab(model.get());
-        auto cp=llama_context_default_params();cp.n_ctx=12*context;cp.n_seq_max=12;
+        auto cp=llama_context_default_params();cp.n_ctx=n_seq*context;cp.n_seq_max=n_seq;
         cp.n_batch=n_batch;cp.n_ubatch=ubatch;cp.n_threads=cp.n_threads_batch=4;cp.kv_unified=true;
         cp.flash_attn_type=static_cast<llama_flash_attn_type>(flash);
         if(f32) cp.type_k=cp.type_v=GGML_TYPE_F32;

@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
         const std::vector<std::string> allowed = {
             "--backend",    "--port",  "--bind",    "--model",  "--fingerprint",
             "--slots",      "--queue", "--context", "--budget", "--chunk",
-            "--gpu-layers", "--cache", "--tick-ms", "--whole-chunks"};
+            "--gpu-layers", "--cache", "--tick-ms", "--whole-chunks", "--retained"};
         for (auto &[k, v] : args)
             if (std::find(allowed.begin(), allowed.end(), k) == allowed.end())
                 throw std::invalid_argument("unknown flag " + k);
@@ -56,6 +56,8 @@ int main(int argc, char **argv) {
         if (whole != "on" && whole != "off")
             throw std::invalid_argument("--whole-chunks");
         cfg.whole_chunks = whole == "on";
+        // Whole prompts the llama adapter keeps cached (default 4; 8 only after the numerical check).
+        const int retained = number("--retained", 4, 16);
         int port = number("--port", 9001, 65535), delay = std::stoi(get("--tick-ms", "0"));
         if (delay < 0 || delay > 1000)
             throw std::invalid_argument("tick delay");
@@ -76,7 +78,8 @@ int main(int argc, char **argv) {
             if (!args.count("--fingerprint"))
                 throw std::invalid_argument("llama requires model checksum fingerprint");
             backend = make_llama(get("--model", "models/model.gguf"), cfg.slots, cfg.context,
-                                 cfg.budget, std::stoi(get("--gpu-layers", "0")), caching);
+                                 cfg.budget, std::stoi(get("--gpu-layers", "0")), caching,
+                                 retained);
         }
 #endif
         else
@@ -94,7 +97,10 @@ int main(int argc, char **argv) {
         std::random_device rd;
         std::string generation = std::to_string(rd()) + "-" + std::to_string(rd());
         httplib::Server server;
-        server.new_task_queue = [] { return new httplib::ThreadPool(16, 64); };
+        // Each streaming /generate holds one thread for its whole stream: size the pool to
+        // the slots plus headroom for health, metrics and tokenize (16 for the default 8 slots).
+        const size_t http_threads = std::max<size_t>(16, cfg.slots + 8);
+        server.new_task_queue = [http_threads] { return new httplib::ThreadPool(http_threads, 64); };
         server.set_payload_max_length(131072);
         server.set_read_timeout(5);
         server.set_write_timeout(2);
@@ -115,7 +121,9 @@ int main(int argc, char **argv) {
                       {"whole_chunks", cfg.whole_chunks},
                       {"serving_config", "c" + std::to_string(cfg.chunk) + "-b" +
                                              std::to_string(cfg.budget) + "-w" +
-                                             (cfg.whole_chunks ? "1" : "0")},
+                                             (cfg.whole_chunks ? "1" : "0") +
+                                             (retained == 4 ? "" : "-r" + std::to_string(retained))},
+                      {"retained", retained},
                       {"ready", !scheduler.draining},
                       {"active", scheduler.active.load()},
                       {"queued", scheduler.queued.load()},
@@ -264,6 +272,7 @@ int main(int argc, char **argv) {
             long n = 0, n_busy = 0;
             auto last_print = Clock::now(), last_update = Clock::now();
 #endif
+            auto next_step = Clock::now();
             while (run) {
 #ifdef CLUSTER_DIAG
                 auto t0 = Clock::now();
@@ -314,9 +323,16 @@ int main(int argc, char **argv) {
 #else
                 // No sleep while sequences are active or queued (a 1 ms sleep cost ~4 ms per
                 // step on macOS, P1.5); block on the scheduler's condition variable when idle.
-                if (delay)
-                    std::this_thread::sleep_for(std::chrono::milliseconds(delay));
-                else
+                if (delay) {
+                    // --tick-ms paces steps on a fixed clock (step k starts at t0 + k*delay),
+                    // so step work and timer overshoot do not stretch the period. If more than
+                    // one period behind (idle, or a slow step), resync instead of bursting.
+                    const auto period = std::chrono::milliseconds(delay);
+                    next_step += period;
+                    if (next_step + period < Clock::now())
+                        next_step = Clock::now();
+                    std::this_thread::sleep_until(next_step);
+                } else
                     scheduler.wait_for_work(std::chrono::milliseconds(50));
 #endif
             }
