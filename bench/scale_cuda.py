@@ -193,6 +193,7 @@ def preflight(c):
             if not shutil.which(tool): sys.exit(f'missing tool: {tool}')
         m = ROOT/MODEL['path']
         if not m.exists():
+            m.parent.mkdir(parents=True, exist_ok=True)
             sh(['curl', '-fL', '-o', str(m), MODEL['url']], check=True)
         if sha256(m) != MODEL['sha256']: sys.exit('model SHA-256 mismatch')
     rep['model'] = str(c.model); rep['model_sha256'] = sha256(c.model); rep['started'] = time.time()
