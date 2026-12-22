@@ -18,3 +18,4 @@ bench/results/
 # worktree symlinks to shared dependencies
 /third_party
 /.tools
+/build-baseline-metal

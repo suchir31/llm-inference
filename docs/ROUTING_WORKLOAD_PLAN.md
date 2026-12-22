@@ -129,3 +129,91 @@ load x load_penalty)` with the gateway defaults (2 tokens/ms, 5 ms), which
   trajectory changes, strict failures. The 0.018982 margin limit was measured on Metal with
   the 135M model and does not transfer to CUDA / 1.7B.
 - This changes no Metal limit and no past result.
+
+### Results (2026-12-22; simulation, analysis and a Mac dry run; nothing rented)
+
+**Tenant mapping (found before the simulation).** The gateway's cache namespace is
+`fingerprint/tenant`. The trace planned earlier set tenant = request id mod 16, independent
+of group, so a group's prefix could be reused only by requests of the same tenant: 24 groups x
+16 tenants = up to 384 distinct prefixes for us, while llama-server shares across tenants.
+Both cases now use **tenant = group** (`make_trace(..., tenant_mode='group')`, tenant
+`bench-g<group>`). The gateway's per-tenant limit is set to the run's concurrency
+(`-tenant-limit`), because a hot group may hold every slot. **Needs your confirmation.**
+
+**Step 5a: R = 4 hit-rate simulation** (`python3 bench/routing_sim.py r4`; closed loop,
+Zipf 1.2, 20,000 requests, first 10% excluded; prefix-load with the router's real cost):
+
+| Workers | Req/worker | RR | Least-loaded | Prefix-only | Prefix-load | PL - RR | llama-server, cache-ram 0 (RR / LL) |
+|---|---|---|---|---|---|---|---|
+| 1 | 4 | 48% | 48% | 48% | 48% | +0 | 45% / 45% |
+| 1 | 8 | 48% | 48% | 48% | 48% | +0 | 16% / 16% |
+| 2 | 4 | 48% | 48% | 70% | 70% | **+22** | 45% / 45% |
+| 2 | 8 | 48% | 48% | 70% | 70% | **+22** | 16% / 16% |
+| 4 | 4 | 48% | 48% | 89% | 89% | **+41** | 45% / 45% |
+| 4 | 8 | 48% | 48% | 89% | 89% | **+41** | 16% / 16% |
+
+Gate: **PASS with tenant = group** (minimum +21.5 points; seeds 12 and 13: +21.7/+21.8 at 2
+workers, +40.5/+41.8 at 4 workers). With the earlier tenant = id mod 16 mapping every policy of
+ours gets 0-16% and the gate would FAIL (+0); that mapping is not used.
+4 workers x 4 retained = **16 prompts < 24 groups**: even prefix-only stays at 89%.
+Prefix-load equals prefix-only here: with the default 2 tokens/ms a ~1,000-token hit is worth
+~500 ms, against 5 ms per request in flight, so it leaves the holder only when loads differ by
+~100 (20 tokens/ms: 86-88%).
+Case A at 4 workers (8 groups, R = 4): RR 72%, prefix-load 100%, llama-server cache-ram 0: 66% (c=4) / 25% (c=8).
+
+**Step 5b: KV memory fit, 8 active + 4 retained (R = 4).**
+`n_ctx = (8 + 4) x 2048 = 24,576` cells per worker (unified KV). Worst case, no shared cells:
+8 active x (1,171 max prompt + 32 output) + 4 retained x 1,171 = 9,624 + 4,684 = **14,308
+cells (58%)**; with the measured mean prompt (1,107) 13,540. Retained and active sequences
+that share a prefix share cells (`seq_cp`), so actual use is lower. The pinned llama.cpp
+searches for free cells without requiring them to be contiguous (`find_slot(ubatch, cont=false)`),
+so holes from released sequences are usable; no defrag is needed. The adapter's only
+eviction is the R-count LRU; running out of cells would surface as `llama_decode` failure and
+quarantine, not as a silent eviction. Mac dry run (1 worker, 8 per worker, Case B, 40
+requests): 0 failures, no decode failure or quarantine in the worker log. At 1.7B (192 KiB per
+cell) the 24,576-cell context reserves 4.5 GiB; the worst case uses 2.6 GiB.
+
+**Step 6: metrics (fixed).** Primary: TTFT mean and TTFT p95. Secondary: TTFT p50, output
+tok/s, prefix-hit rate (reused prompt tokens / prompt tokens). Also reported: TPOT p50/p95,
+E2E p50/p95, failures, and change vs ours round-robin at the same workers and load
+(positive = loss). `bench/run.py` now records `ttft_mean_ms`, `ttft_p95_ms`, and for
+llama-server the hit rate from `usage.prompt_tokens_details.cached_tokens` (before, its hit
+rate was not measured). Summary tables list every cell, losses included.
+
+**Step 7: llama-server prompt cache (pinned `e1c548b`).** The pinned server has a RAM prompt
+cache: `--cache-ram` **default 8192 MiB** (`common/common.h`: `cache_ram_mib = 8192`; 0
+disables; disabled by default only for "decision" models, not this one), with
+`cache_idle_slots = true` (idle slots are saved to it when a new task starts) and
+`--slot-prompt-similarity 0.1`. On launch it saves the slot's outgoing prompt and restores the
+saved prompt with the longest common prefix (kept fraction >= 0.25). `--cache-reuse` (KV
+shifting, default 0) does not apply to shared prefixes.
+**Every llama-server run so far used `--cache-ram 0`** (P1 on this Mac, `upstream_pool.py`,
+`compare_server.py`, and the GPU plan): idle-slot reuse only. That understated llama-server
+whenever prompts recur under load. The GPU plan now uses **`--cache-ram 8192` (its default,
+stated explicitly)**: the best reasonable setting, as each server can hold
+8192 / (1,132 x 192 KiB = 212 MiB) = **38 Case B prompts > 24 groups**. Simulated hit rate
+with it: **~100% in every Case B and Case A cell** (ours: 48-89%). A restore copies the saved
+state (~212 MiB at 1.7B) into the slot; the run measures what that costs in TTFT.
+Preflight requires host RAM >= 4 x 8 GiB + 16 GiB. Expect llama-server to lead on hit rate in
+Case B; report it as is.
+
+**Step 8: matrix and estimate** (`python3 bench/scale_cuda.py estimate`):
+
+| Case | Workers | Req/worker | Systems | Runs (3 reps) |
+|---|---|---|---|---|
+| B | 1 | 4, 8 | ours (one policy) + llama-server | 12 |
+| B | 2, 4 | 4, 8 | ours RR, LL, prefix-only, prefix-load + llama-server | 60 |
+| A | 4 | 4, 8 | ours RR, prefix-load | 12 |
+
+84 runs x 300 requests, repetition-major (every cell of rep 0, then rep 1, then rep 2).
+Estimate: runs 2.13 h + setup 0.75 h = **2.9 h wall = 11.5 GPU-hours** on one 4-GPU host.
+Assumed: 50 s overhead per run; requests/s per worker Case B 2.5 (4/worker) and 4.0
+(8/worker), Case A 6 and 10. At half those rates: ~15.5 GPU-hours. **Guard:** `estimate` refuses
+above `--budget-gpu-hours` (16), and `run` stops before any run that would pass 16 GPU-hours
+since preflight, leaving whole repetitions.
+
+**Step 9: Mac dry run** (`python3 bench/scale_cuda.py all --dry-run`; Metal, 135M, 1 worker
+per case, 40 requests, on battery; **functional check only, not performance**): validate 0 /
+3,915 integration failures (R = 4); 4/4 runs ok, 160/160 requests; Case B prompts 1,092-1,171
+tokens (mean 1,107), same-group reuse 995 tokens; llama-server hit rate now measured; tenant
+limits applied (Case B 8, Case A 4). Artifacts: `artifacts/scale-cuda-dryrun/`.

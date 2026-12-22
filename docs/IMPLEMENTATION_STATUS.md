@@ -18,7 +18,8 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 | P5 physical KV | ✅ Feasibility report only; no paging rewrite recommended | [P5 report](PHASE2_P5_KV_FEASIBILITY.md) |
 | P6 multi-host + soak | 🟡 Multi-host documented, **not executed** (one machine); overnight 7 h soak on 32/128 scheduled 2026-12-22 23:00 (`artifacts/phase2-p6/soak-overnight-32-128/`); functional smoke soak passed | [MULTI_HOST.md](MULTI_HOST.md), `bench/p6_soak.py` |
 | Gateway limits + fake pacing (branch `fix/gateway-limits-pacing`) | ✅ On branch, not merged. `-max-active` (default workers × slots), `-max-queue`, `-tenant-limit`; worker HTTP pool scales with slots; `--tick-ms` on a fixed clock. Free bottleneck test **PASS**: 4 workers 91.3% of ideal at 500 tok/s (was 59.4%), TTFT p95 46 ms (was 2,553 ms). Only P1 load-stage concurrency-32 runs were affected | `artifacts/bottleneck/`, [P1 report](PHASE2_P1_REPORT.md) |
-| Routing workload redesign | 📝 Plan only: retained prompts 4 → 8 (+180 MiB per worker for 135M, +1.5 GiB for 1.7B); Case A (8 groups) and Case B (24 groups × ~1,000-token prefixes) | [ROUTING_WORKLOAD_PLAN.md](ROUTING_WORKLOAD_PLAN.md) |
+| Retained prompts | `--retained` flag, **default 4**; R = 8 **not accepted, cause not established** (margin change 0.0228 > 0.018982 in 3 scenarios). **All Mac results: 4 retained** | [RETAINED_PROMPTS.md](RETAINED_PROMPTS.md) |
+| Routing workload (GPU plan, R = 4) | 📝 Plan + Mac dry run; nothing rented. Gate passed (prefix-load +22/+41 pt over RR) with tenant = group; llama-server now at its default `--cache-ram 8192` (earlier runs: 0); 84 runs, est. 11.5 GPU-h (guard 16) | [ROUTING_WORKLOAD_PLAN.md](ROUTING_WORKLOAD_PLAN.md) |
 | CUDA scaling test | 🟡 Prepared, **not run** (needs approval to rent GPUs); local Metal dry run passes all stages | `bench/scale_cuda.py`, `artifacts/scale-cuda-dryrun/` |
 | P7 final report | ⏳ Not started | |
 | Release (M4) | ❌ Not release-ready | |

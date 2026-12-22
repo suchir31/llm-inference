@@ -1,25 +1,35 @@
 #!/usr/bin/env python3
-"""Multi-GPU scaling test (prepared 2026-12-22; NOT run on rented hardware without approval).
+"""Multi-GPU routing/scaling test (prepared 2026-12-22; NOT run on rented hardware without approval).
 
 One host with >= 4 NVIDIA GPUs; one worker (or one llama-server) per GPU via
 CUDA_VISIBLE_DEVICES. Model: SmolLM2-1.7B-Instruct Q4_K_M (Apache-2.0; same ChatML template
 and default system prompt as the 135M model, so the worker accepts it without code changes).
+Plan: docs/ROUTING_WORKLOAD_PLAN.md ("R = 4 plan").
+
+Cases (traces: bench/p1_workloads.make_trace; tenant = group, see the plan):
+  B  24 groups, Zipf 1.2, ~1,000-token shared prefix, ~1,120-token prompts.
+     workers {1,2,4} x {4,8} requests/worker; ours round-robin, least-loaded, prefix-only,
+     prefix-load (one policy at 1 worker) + llama-server pool (least-loaded dispatch).
+  A  8 groups, Zipf 1.2, 141-token shared prefix, ~234-token prompts (the earlier planned trace).
+     4 workers x {4,8}; ours round-robin vs prefix-load only.
+Ours: 32/128 serving config, 4 retained prompts (R = 8 not accepted). llama-server: its default
+RAM prompt cache (--cache-ram 8192, stated explicitly), see the plan for why.
 
 Stages, in order (each refuses to start if the previous one has not passed):
-  estimate   print the run matrix, wall time and GPU-hours
-  preflight  nvidia-smi, toolchain, download + SHA-256-check the pinned model
+  estimate   print the run matrix, wall time and GPU-hours; refuses if over --budget-gpu-hours
+  preflight  nvidia-smi, toolchain, host RAM, download + SHA-256-check the pinned model
   build      CUDA builds of our engine (build-cuda) and pinned upstream llama-server (build-baseline-cuda)
   validate   adapter vs direct llama.cpp on CUDA, same schedule, R = 4: 0 integration failures (hard gate);
              margin change, flips, trajectory changes reported, not gated
-  run        the matrix: workers {1,2,4} x load per worker {4,8} x
-             {ours: round-robin, least-loaded, prefix-load (one policy at 1 worker); upstream pool}, 3 reps
-  summarize  table with TTFT/TPOT/end-to-end p50/p95, tok/s, scaling efficiency vs 1 worker
+  run        the matrix, repetition-major (all cells of rep 0, then rep 1, ...); stops before a run
+             that would take the host past --budget-gpu-hours
+  summarize  per case: primary TTFT mean and p95; secondary TTFT p50, tok/s, prefix-hit rate;
+             also TPOT/E2E; deltas vs ours round-robin, losses included
 
   python3 bench/scale_cuda.py all            # on the GPU host
-  python3 bench/scale_cuda.py all --dry-run  # locally: Metal builds, 135M model, tiny load, labelled not performance
+  python3 bench/scale_cuda.py all --dry-run  # locally: Metal, 135M model, 1 worker per case, not performance
 
-Serving configuration is the default 32/128 (P3 closed on 32/128). ttft-aware routing is
-experimental and not part of this matrix.
+ttft-aware routing is experimental and not part of this matrix.
 """
 import argparse, hashlib, json, os, pathlib, shutil, statistics, subprocess, sys, time, urllib.request
 
@@ -33,8 +43,22 @@ MODEL = dict(name='SmolLM2-1.7B-Instruct Q4_K_M', license='Apache-2.0',
                  '2d4a76a30b4af41ecd395c35725ac11688d4cfe4/smollm2-1.7b-instruct-q4_k_m.gguf',
              sha256='decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33', bytes=1055609536,
              path='models/smollm2-1.7b-instruct-q4_k_m.gguf')
-POLICIES = ['round-robin', 'least-loaded', 'prefix-load']
-EST_RUN_S = 150  # start + load model + 400 requests + stop, per run, on a 4-GPU host (assumed, see estimate)
+POLICIES = ['round-robin', 'least-loaded', 'prefix-only', 'prefix-load']
+GPUS = 4
+RETAINED = 4  # retained prompts per worker; R = 8 not accepted (docs/RETAINED_PROMPTS.md)
+UPSTREAM_CACHE_RAM_MIB = 8192  # llama-server's default --cache-ram in the pinned version
+# Case definitions. trace: keyword arguments of p1_workloads.make_trace besides count and seed.
+CASES = {
+    'B': dict(trace=dict(popularity='zipf', kind='plain', groups=24, shared_words=745, unique_words=40, tenant_mode='group'),
+              workers=[1, 2, 4], per_worker=[4, 8], policies=POLICIES, upstream=True, seed=900,
+              # assumed completed requests/s per worker (1.7B, ~1,120-token prompts, many prefill misses)
+              rate={4: 2.5, 8: 4.0}),
+    'A': dict(trace=dict(overlap=0.7, length='medium', popularity='zipf', kind='plain', tenant_mode='group'),
+              workers=[4], per_worker=[4, 8], policies=['round-robin', 'prefix-load'], upstream=False, seed=700,
+              rate={4: 6.0, 8: 10.0}),
+}
+RUN_OVERHEAD_S = 50   # start workers + load model + warm-up + stop + 10 s pause (assumed)
+SETUP_H = 0.75        # preflight + model download + two CUDA builds + validation (assumed)
 
 
 class Cfg:
@@ -44,10 +68,13 @@ class Cfg:
         self.build = ROOT/('build-metal' if self.dry else 'build-cuda')
         self.upstream = ROOT/('build-baseline-metal' if self.dry else 'build-baseline-cuda')
         self.model = ROOT/('models/model.gguf' if self.dry else MODEL['path'])
-        self.workers = [1, 2, 4]
-        self.per_worker = [2] if self.dry else [4, 8]
+        self.cases = {k: dict(v) for k, v in CASES.items() if k in a.cases}
+        if self.dry:  # one worker per case; B at 8 per worker exercises 8 active + 4 retained
+            self.cases.get('B', {}).update(workers=[1], per_worker=[8])
+            self.cases.get('A', {}).update(workers=[1], per_worker=[4])
         self.reps = 1 if self.dry else a.reps
-        self.requests = 16 if self.dry else a.requests
+        self.requests = a.requests or (40 if self.dry else 300)
+        self.budget = a.budget_gpu_hours
         self.gateway_port, self.worker_port, self.up_port, self.dispatch_port = (8180, 9201, 9301, 8190)
         self.pause_s = 2 if self.dry else 10
 
@@ -56,28 +83,45 @@ def sh(args, env=None, **kw):
     return subprocess.run(args, cwd=ROOT, env={**os.environ, **(env or {})}, **kw)
 
 
+def systems(case, w):
+    ours = [('ours', p) for p in (['least-loaded'] if w == 1 and len(case['policies']) > 2 else case['policies'])]
+    return ours + ([('upstream', 'least-loaded')] if case['upstream'] else [])
+
+
 def cells(c):
+    """Repetition-major: every cell of rep 0 (both cases), then rep 1, ... so a budget stop leaves whole reps."""
     out = []
-    for w in c.workers:
-        for pw in c.per_worker:
-            group = [('ours', p) for p in (['least-loaded'] if w == 1 else POLICIES)] + [('upstream', 'least-loaded')]
-            for rep in range(c.reps):
-                k = rep % len(group); order = group[k:] + group[:k]  # rotate order per repetition
-                out += [dict(workers=w, per_worker=pw, concurrency=w*pw, system=s, policy=p, rep=rep) for s, p in order]
+    for rep in range(c.reps):
+        for cname, case in c.cases.items():
+            for w in case['workers']:
+                for pw in case['per_worker']:
+                    group = systems(case, w)
+                    k = rep % len(group); order = group[k:] + group[:k]  # rotate order per repetition
+                    out += [dict(case=cname, workers=w, per_worker=pw, concurrency=w*pw, system=s, policy=p, rep=rep)
+                            for s, p in order]
     return out
 
 
 def name(x):
-    return f"w{x['workers']}-c{x['concurrency']}-{x['system']}-{x['policy']}-r{x['rep']}"
+    return f"{x['case']}-w{x['workers']}-c{x['concurrency']}-{x['system']}-{x['policy']}-r{x['rep']}"
+
+
+def run_seconds(c, x):
+    return RUN_OVERHEAD_S + c.requests / (x['workers'] * c.cases[x['case']]['rate'][x['per_worker']])
 
 
 def estimate(c):
-    n = len(cells(c)); wall_h = (n*EST_RUN_S + 1800 + 900) / 3600  # + build 30 min + preflight/validate 15 min
-    print(f'runs: {n} ({len(c.workers)} worker counts x {len(c.per_worker)} loads x systems x {c.reps} reps)')
-    print(f'estimated wall time: {wall_h:.1f} h (runs {n*EST_RUN_S/3600:.1f} h at ~{EST_RUN_S}s each, '
-          f'build ~0.5 h, preflight + validation ~0.25 h)')
-    print(f'GPU-hours on one 4-GPU host (all 4 billed throughout): {4*wall_h:.1f}')
-    return n, wall_h
+    xs = cells(c); run_h = sum(run_seconds(c, x) for x in xs) / 3600; wall_h = run_h + SETUP_H
+    for cname in c.cases:
+        n = sum(x['case'] == cname for x in xs); h = sum(run_seconds(c, x) for x in xs if x['case'] == cname) / 3600
+        print(f'case {cname}: {n} runs, {h:.2f} h')
+    print(f'runs: {len(xs)} ({c.reps} reps, {c.requests} requests each); run time {run_h:.2f} h + setup {SETUP_H} h = wall {wall_h:.2f} h')
+    print(f'GPU-hours on one {GPUS}-GPU host (all {GPUS} billed throughout): {GPUS*wall_h:.1f} (budget {c.budget})')
+    print(f'assumptions: {RUN_OVERHEAD_S} s overhead per run; requests/s per worker ' +
+          '; '.join(f"{k}: {v['rate']}" for k, v in c.cases.items()))
+    if not c.dry and GPUS*wall_h > c.budget:
+        sys.exit(f'STOP: estimate {GPUS*wall_h:.1f} GPU-hours exceeds the budget of {c.budget}')
+    return len(xs), wall_h
 
 
 def gpus():
@@ -108,13 +152,16 @@ def preflight(c):
     if not c.dry:
         g = gpus(); rep['gpus'] = g
         if len(g) < max(c.workers): sys.exit(f'need {max(c.workers)} GPUs, found {len(g)}: {g}')
+        ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/2**30; rep['host_ram_gib'] = round(ram, 1)
+        need = max(w for k in c.cases.values() for w in k['workers'])*UPSTREAM_CACHE_RAM_MIB/1024 + 16
+        if ram < need: sys.exit(f'host RAM {ram:.0f} GiB < {need:.0f} GiB (llama-server prompt caches + headroom)')
         for tool in ('cmake', 'nvcc', 'go', 'curl'):
             if not shutil.which(tool): sys.exit(f'missing tool: {tool}')
         m = ROOT/MODEL['path']
         if not m.exists():
             sh(['curl', '-fL', '-o', str(m), MODEL['url']], check=True)
         if sha256(m) != MODEL['sha256']: sys.exit('model SHA-256 mismatch')
-    rep['model'] = str(c.model); rep['model_sha256'] = sha256(c.model)
+    rep['model'] = str(c.model); rep['model_sha256'] = sha256(c.model); rep['started'] = time.time()
     (c.out/'preflight.json').write_text(json.dumps(rep, indent=1)); print('preflight ok', rep.get('gpus', 'dry run'))
 
 
@@ -187,13 +234,13 @@ def start(c, x, d):
             port = c.worker_port+i
             cmd = [str(c.build/'worker'), '--backend', 'llama', '--model', str(c.model), '--fingerprint', fp,
                    '--port', str(port), '--slots', '8', '--context', '2048', '--budget', '128', '--chunk', '32',
-                   '--gpu-layers', '99']
+                   '--retained', str(RETAINED), '--gpu-layers', '99']
             ready = f'http://127.0.0.1:{port}/readyz'
         else:
             port = c.up_port+i
             cmd = [str(c.upstream/'bin/llama-server'), '-m', str(c.model), '--host', '127.0.0.1', '--port', str(port),
                    '--alias', 'cluster-model', '-np', '8', '-c', str(8*2048), '--kv-unified', '--kv-unified-per-slot',
-                   '2048', '-b', '128', '-ub', '128', '-t', '4', '-tb', '4', '-ngl', '99', '--cache-ram', '0',
+                   '2048', '-b', '128', '-ub', '128', '-t', '4', '-tb', '4', '-ngl', '99', '--cache-ram', str(UPSTREAM_CACHE_RAM_MIB),
                    '--no-context-shift']
             ready = f'http://127.0.0.1:{port}/health'
         f = open(logs/f'{x["system"]}{i}.log', 'w')
@@ -204,7 +251,8 @@ def start(c, x, d):
         if not wait(r): raise RuntimeError(f'not ready: {r}')
     if x['system'] == 'ours':
         cmd = [str(c.build/'gateway'), '-listen', f'127.0.0.1:{c.gateway_port}', '-workers', ','.join(u for u, _ in urls),
-               '-policy', x['policy'], '-fingerprint', fp, '-serving-config', 'c32-b128-w0', '-worker-slots', '8']
+               '-policy', x['policy'], '-fingerprint', fp, '-serving-config', 'c32-b128-w0', '-worker-slots', '8',
+               '-tenant-limit', str(x['concurrency'])]  # tenant = group: a hot group may hold every slot
         front = f'http://127.0.0.1:{c.gateway_port}'; ready = front+'/readyz'
     else:
         cmd = [PY, 'bench/dispatch.py', '--urls', ','.join(u for u, _ in urls), '--policy', x['policy'],
@@ -233,14 +281,20 @@ def pct(xs, q):
 def run(c, resume):
     if not (c.out/'validate/summary.json').exists() or json.loads((c.out/'validate/summary.json').read_text())['integration_failures']:
         sys.exit('run refused: validate has not passed')
+    pre = c.out/'preflight.json'
+    started = json.loads(pre.read_text()).get('started', time.time()) if pre.exists() else time.time()
     log = c.out/'runs.jsonl'
     done = {json.loads(l)['name'] for l in log.read_text().splitlines() if '"ok"' in l} if resume and log.exists() else set()
     with log.open('a') as L:
         for x in cells(c):
             n = name(x)
             if n in done: continue
+            used = GPUS*((time.time()-started)/3600 + run_seconds(c, x)/3600)
+            if not c.dry and used > c.budget:
+                print(f'STOP before {n}: would reach {used:.1f} GPU-hours (budget {c.budget})'); break
             d = c.out/'runs'/n; d.mkdir(parents=True, exist_ok=True)
-            rows = p1_workloads.make_trace(c.requests, 700+x['rep'], 0.7, 'medium', 'zipf', 'plain', tenants=16)  # stays under the per-tenant limit of 8
+            case = c.cases[x['case']]
+            rows = p1_workloads.make_trace(c.requests, case['seed']+x['rep'], tenants=16, **case['trace'])
             (d/'trace.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
             rec = dict(name=n, **x, gpu_before=None if c.dry else gpu_snapshot())
             try:
@@ -261,14 +315,18 @@ def run(c, resume):
                     ok = [r for r in rs if r.get('success')]; s = json.loads((d/'run/summary.json').read_text())
                     get = lambda k: [r[k] for r in ok if r.get(k) is not None]
                     rec.update(status='ok', requests=len(rs), successes=len(ok),
+                               ttft_mean=statistics.fmean(get('ttft_ms')) if get('ttft_ms') else None,
                                ttft_p50=pct(get('ttft_ms'), .5), ttft_p95=pct(get('ttft_ms'), .95),
+                               prompt_tokens_mean=statistics.fmean(get('prompt_tokens')) if get('prompt_tokens') else None,
+                               reuse_source=sorted({str(r.get('reuse_source')) for r in ok}),
                                tpot_p50=pct(get('tpot_ms'), .5), tpot_p95=pct(get('tpot_ms'), .95),
                                e2e_p50=pct(get('latency_ms'), .5), e2e_p95=pct(get('latency_ms'), .95),
                                output_tok_s=s.get('output_tokens_per_s'), cache_hit_token_ratio=s.get('cache_hit_token_ratio'))
             finally:
                 stop(procs); rec['gpu_after'] = None if c.dry else gpu_snapshot()
             L.write(json.dumps(rec)+'\n'); L.flush()
-            print(n, rec['status'], rec.get('ttft_p50'), rec.get('tpot_p50'), rec.get('output_tok_s'), flush=True)
+            print(n, rec['status'], 'ttft mean/p95', rec.get('ttft_mean'), rec.get('ttft_p95'), 'tok/s', rec.get('output_tok_s'),
+                  'hit', rec.get('cache_hit_token_ratio'), flush=True)
             time.sleep(c.pause_s)
 
 
@@ -276,20 +334,34 @@ def summarize(c):
     log = c.out/'runs.jsonl'
     rs = [json.loads(l) for l in log.read_text().splitlines() if l.strip()] if log.exists() else []
     last = {r['name']: r for r in rs if r.get('status') == 'ok'}
+    failed = sorted({r['name'] for r in rs if r.get('status') != 'ok'} - set(last))
     groups = {}
-    for r in last.values(): groups.setdefault((r['per_worker'], r['system'], r['policy'], r['workers']), []).append(r)
-    med = lambda g, k: statistics.median(x[k] for x in g if x.get(k) is not None)
-    lines = ['| req/worker | system | policy | workers | conc. | n | TTFT p50 | TTFT p95 | TPOT p50 | TPOT p95 | E2E p50 | E2E p95 | tok/s | scaling eff. |',
-             '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|']
-    base = {}
-    for k in sorted(groups):
-        g = groups[k]; tok = med(g, 'output_tok_s')
-        if k[3] == 1: base[(k[0], k[1])] = tok
-        b = base.get((k[0], k[1])); eff = f'{tok/(b*k[3]):.2f}' if b else '—'
-        lines.append(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {k[0]*k[3]} | {len(g)} | {med(g,'ttft_p50'):.1f} | {med(g,'ttft_p95'):.1f} | "
-                     f"{med(g,'tpot_p50'):.2f} | {med(g,'tpot_p95'):.2f} | {med(g,'e2e_p50'):.0f} | {med(g,'e2e_p95'):.0f} | {tok:.0f} | {eff} |")
-    note = ('\n\nDRY RUN on one Mac (Metal, 135M model, all "GPUs" shared): functional check only, not performance.\n'
-            if c.dry else '\n\nScaling efficiency = tok/s / (1-worker tok/s of the same system x workers).\n')
+    for r in last.values(): groups.setdefault((r.get('case', 'A'), r['workers'], r['per_worker'], r['system'], r['policy']), []).append(r)
+    def med(g, k):
+        v = [x[k] for x in g if x.get(k) is not None]; return statistics.median(v) if v else None
+    f = lambda v, d=1: '—' if v is None else f'{v:.{d}f}'
+    pc = lambda v: '—' if v is None else f'{v:.0%}'
+    lines = []
+    for cname in sorted({k[0] for k in groups}):
+        lines += [f'\n### Case {cname}\n', 'Primary: TTFT mean and p95. Secondary: TTFT p50, tok/s, prefix-hit rate. Medians over reps; '
+                  'every row reported, losses included.\n',
+                  '| workers | req/worker | system | policy | n | **TTFT mean** | **TTFT p95** | TTFT p50 | tok/s | hit rate | '
+                  'TPOT p50 | TPOT p95 | E2E p50 | E2E p95 | failures | mean vs RR | p95 vs RR |',
+                  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+        for k in sorted(k for k in groups if k[0] == cname):
+            g = groups[k]; rr = groups.get((cname, k[1], k[2], 'ours', 'round-robin'))
+            delta = lambda m: '—' if not rr or k[3:] == ('ours', 'round-robin') or med(g, m) is None else f'{100*(med(g, m)/med(rr, m)-1):+.0f}%'
+            fails = sum(x['requests']-x['successes'] for x in g)
+            lines.append(f"| {k[1]} | {k[2]} | {k[3]} | {k[4]} | {len(g)} | {f(med(g,'ttft_mean'))} | {f(med(g,'ttft_p95'))} | "
+                         f"{f(med(g,'ttft_p50'))} | {f(med(g,'output_tok_s'),0)} | {pc(med(g,'cache_hit_token_ratio'))} | "
+                         f"{f(med(g,'tpot_p50'),2)} | {f(med(g,'tpot_p95'),2)} | {f(med(g,'e2e_p50'),0)} | {f(med(g,'e2e_p95'),0)} | "
+                         f"{fails} | {delta('ttft_mean')} | {delta('ttft_p95')} |")
+    lines.append('\n"vs RR": change against ours round-robin at the same workers and load; positive = slower (a loss).')
+    lines.append('Hit rate: reused prompt tokens / prompt tokens (ours: gateway x_cluster.reused_tokens; '
+                 'llama-server: usage.prompt_tokens_details.cached_tokens, which includes prompts restored from its RAM cache).')
+    if failed: lines.append(f'\nRuns without an ok record: {failed}')
+    note = ('\n\nDRY RUN on one Mac (Metal, 135M model, 1 worker per case): functional check only, NOT performance.\n'
+            if c.dry else '\n')
     (c.out/'summary.md').write_text('\n'.join(lines)+note); print('\n'.join(lines)+note)
 
 
@@ -298,7 +370,9 @@ if __name__ == '__main__':
     p.add_argument('stage', choices=['estimate', 'preflight', 'build', 'validate', 'run', 'summarize', 'all'])
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--reps', type=int, default=3)
-    p.add_argument('--requests', type=int, default=400)
+    p.add_argument('--requests', type=int, default=0, help='requests per run (default 300; dry run 40)')
+    p.add_argument('--cases', default='AB', help='subset of cases, e.g. B')
+    p.add_argument('--budget-gpu-hours', type=float, default=16.0)
     p.add_argument('--resume', action='store_true')
     a = p.parse_args(); c = Cfg(a)
     stages = ['estimate', 'preflight', 'build', 'validate', 'run', 'summarize'] if a.stage == 'all' else [a.stage]

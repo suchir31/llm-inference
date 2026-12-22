@@ -7,6 +7,8 @@ schedule-invariance claim is made.
 
 ## Setup
 
+**Retained prompts: 4** (all results on this Mac use 4 retained prompts per worker; the `--retained` flag exists, R = 8 not accepted, cause not established: [RETAINED_PROMPTS.md](RETAINED_PROMPTS.md)). **llama-server rows used `--cache-ram 0`** (its RAM prompt cache off; the pinned default is 8192 MiB), so its reuse was idle-slot only.
+
 - One Apple M5 MacBook Air (16 GiB), native Metal, SmolLM2-135M Q4 GGUF, greedy,
   32 output tokens unless the workload varies it. Worker envelope from the serving
   contract: 8 slots × 2,048 tokens, batch/microbatch 128, prefill chunk 32, 4
