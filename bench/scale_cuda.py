@@ -17,10 +17,12 @@ RAM prompt cache (--cache-ram 8192, stated explicitly), see the plan for why.
 
 Stages, in order (each refuses to start if the previous one has not passed):
   estimate   print the run matrix, wall time and GPU-hours; refuses if over --budget-gpu-hours
-  preflight  nvidia-smi, toolchain, host RAM, download + SHA-256-check the pinned model
+  preflight  nvidia-smi, toolchain, host RAM >= 64 GB, download + SHA-256-check the pinned model
   build      CUDA builds of our engine (build-cuda) and pinned upstream llama-server (build-baseline-cuda)
   validate   adapter vs direct llama.cpp on CUDA, same schedule, R = 4: 0 integration failures (hard gate);
              margin change, flips, trajectory changes reported, not gated
+  calibrate  ONE worker, once: prefill cost per token and queue cost per request -> gateway
+             -prefill-rate / -load-penalty for the whole matrix (no tuning after routing results)
   run        the matrix, repetition-major (all cells of rep 0, then rep 1, ...); stops before a run
              that would take the host past --budget-gpu-hours
   summarize  per case: primary TTFT mean and p95; secondary TTFT p50, tok/s, prefix-hit rate;
@@ -58,7 +60,7 @@ CASES = {
               rate={4: 6.0, 8: 10.0}),
 }
 RUN_OVERHEAD_S = 50   # start workers + load model + warm-up + stop + 10 s pause (assumed)
-SETUP_H = 0.75        # preflight + model download + two CUDA builds + validation (assumed)
+SETUP_H = 0.9         # preflight + model download + two CUDA builds + validation + calibration (assumed)
 
 
 class Cfg:
@@ -152,9 +154,9 @@ def preflight(c):
     if not c.dry:
         g = gpus(); rep['gpus'] = g
         if len(g) < max(c.workers): sys.exit(f'need {max(c.workers)} GPUs, found {len(g)}: {g}')
-        ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/2**30; rep['host_ram_gib'] = round(ram, 1)
-        need = max(w for k in c.cases.values() for w in k['workers'])*UPSTREAM_CACHE_RAM_MIB/1024 + 16
-        if ram < need: sys.exit(f'host RAM {ram:.0f} GiB < {need:.0f} GiB (llama-server prompt caches + headroom)')
+        ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES'); rep['host_ram_bytes'] = ram
+        # Machine spec: >= 64 GB system RAM (llama-server may hold 8 GiB of prompt cache per server, 32 GiB for four).
+        if ram < 64e9: sys.exit(f'host RAM {ram/1e9:.1f} GB < 64 GB required (llama-server prompt caches)')
         for tool in ('cmake', 'nvcc', 'go', 'curl'):
             if not shutil.which(tool): sys.exit(f'missing tool: {tool}')
         m = ROOT/MODEL['path']
@@ -252,7 +254,7 @@ def start(c, x, d):
     if x['system'] == 'ours':
         cmd = [str(c.build/'gateway'), '-listen', f'127.0.0.1:{c.gateway_port}', '-workers', ','.join(u for u, _ in urls),
                '-policy', x['policy'], '-fingerprint', fp, '-serving-config', 'c32-b128-w0', '-worker-slots', '8',
-               '-tenant-limit', str(x['concurrency'])]  # tenant = group: a hot group may hold every slot
+               '-tenant-limit', str(x['concurrency'])] + x.get('gateway_extra', [])  # tenant = group: a hot group may hold every slot
         front = f'http://127.0.0.1:{c.gateway_port}'; ready = front+'/readyz'
     else:
         cmd = [PY, 'bench/dispatch.py', '--urls', ','.join(u for u, _ in urls), '--policy', x['policy'],
@@ -278,9 +280,68 @@ def pct(xs, q):
     xs = sorted(xs); return xs[min(len(xs)-1, int(q*len(xs)))] if xs else None
 
 
+CAL_LEVELS = [1, 2, 4, 8, 12, 16]
+
+
+def slope(xs, ys):
+    mx, my = statistics.fmean(xs), statistics.fmean(ys)
+    return sum((x-mx)*(y-my) for x, y in zip(xs, ys)) / sum((x-mx)**2 for x in xs)
+
+
+def calibrate(c):
+    """Routing calibration rule (fixed 2026-12-22, docs/ROUTING_WORKLOAD_PLAN.md): measure on ONE
+    worker, once, before the matrix; the matrix uses these values; no tuning after any routing
+    result. (a) prefill cost per token: concurrency 1, Case B trace, TTFT vs uncached prompt tokens
+    (least squares) -> -prefill-rate = 1/slope. (b) queue cost per request: one group (all hits after
+    the first), concurrency 1..16 (gateway admits 16, so requests beyond 8 queue at the worker as in
+    a hotspot), mean TTFT vs requests in flight -> -load-penalty = slope."""
+    out = c.out/'calibration.json'
+    if out.exists() and not c.dry:
+        sys.exit(f'calibration already done ({out}); the rule allows one measurement: not repeating')
+    if not (c.out/'validate/summary.json').exists(): sys.exit('calibrate refused: validate has not passed')
+    d = c.out/'calibrate'; d.mkdir(parents=True, exist_ok=True)
+    x = dict(case='B', workers=1, per_worker=16, concurrency=16, system='ours', policy='least-loaded', rep=0,
+             gateway_extra=['-max-active', '16'])
+    front, procs = start(c, x, d)
+    def go(name, rows, conc):
+        (d/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
+        p = sh([PY, 'bench/run.py', '--url', front, '--trace', str(d/f'{name}.jsonl'), '--concurrency', str(conc),
+                '--timeout-ms', '120000', '--warmup', '0', '--state', str((d/f'{name}-state.json').relative_to(ROOT)),
+                '--policy', 'calibrate', '--backend', 'worker-cuda', '--output', str(d/name)], capture_output=True, text=True)
+        if p.returncode: (d/f'{name}-stderr.txt').write_text(p.stderr); raise RuntimeError(f'calibration run {name} failed')
+        return [json.loads(l) for l in (d/name/'requests.jsonl').read_text().splitlines() if l.strip()]
+    try:
+        rs = [r for r in go('prefill', p1_workloads.make_trace(40 if c.dry else 160, 1900, tenants=16, **CASES['B']['trace']), 1)
+              if r.get('success') and r.get('ttft_ms') is not None and r.get('reused_tokens') is not None]
+        xs = [r['prompt_tokens']-r['reused_tokens'] for r in rs]; ys = [r['ttft_ms'] for r in rs]
+        a = slope(xs, ys)
+        one = dict(CASES['B']['trace'], groups=1)
+        means = {}
+        for k in CAL_LEVELS:
+            rs = go(f'queue-c{k}', p1_workloads.make_trace(max(24 if c.dry else 48, 4*k), 2900+k, tenants=16, **one), k)
+            hits = [r['ttft_ms'] for r in rs if r.get('success') and r.get('reused_tokens')]
+            means[k] = statistics.fmean(hits)
+        b = slope(list(means), list(means.values()))
+    finally:
+        stop(procs)
+    res = dict(prefill_ms_per_token=a, prefill_rate_tok_per_ms=(1/a if a > 0 else None), load_penalty_ms=b,
+               uncached_range=[min(xs), max(xs)], prefill_points=len(xs), queue_mean_ttft_ms=means,
+               measured=time.strftime('%Y-%m-%d %H:%M:%S'), dry_run=c.dry,
+               rule='one worker, measured once, set before the matrix; no tuning after routing results')
+    out.write_text(json.dumps(res, indent=1)); print('calibration:', json.dumps(res))
+    if a <= 0 or b < 0:
+        sys.exit('STOP: calibration gave a non-positive prefill cost or negative queue cost; do not run the matrix')
+    print(f'calibration ok: -prefill-rate {1/a:.3f} -load-penalty {b:.2f} (value of a 996-token hit: {996*a:.0f} ms)')
+
+
 def run(c, resume):
     if not (c.out/'validate/summary.json').exists() or json.loads((c.out/'validate/summary.json').read_text())['integration_failures']:
         sys.exit('run refused: validate has not passed')
+    cf = c.out/'calibration.json'
+    if not cf.exists(): sys.exit('run refused: calibrate has not run')
+    cal = json.loads(cf.read_text())
+    if not cal.get('prefill_rate_tok_per_ms') or cal['load_penalty_ms'] < 0: sys.exit('run refused: calibration invalid')
+    routing_flags = ['-prefill-rate', f"{cal['prefill_rate_tok_per_ms']:.4f}", '-load-penalty', f"{cal['load_penalty_ms']:.3f}"]
     pre = c.out/'preflight.json'
     started = json.loads(pre.read_text()).get('started', time.time()) if pre.exists() else time.time()
     log = c.out/'runs.jsonl'
@@ -294,9 +355,10 @@ def run(c, resume):
                 print(f'STOP before {n}: would reach {used:.1f} GPU-hours (budget {c.budget})'); break
             d = c.out/'runs'/n; d.mkdir(parents=True, exist_ok=True)
             case = c.cases[x['case']]
+            x = dict(x, gateway_extra=routing_flags)
             rows = p1_workloads.make_trace(c.requests, case['seed']+x['rep'], tenants=16, **case['trace'])
             (d/'trace.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
-            rec = dict(name=n, **x, gpu_before=None if c.dry else gpu_snapshot())
+            rec = dict(name=n, **{k: v for k, v in x.items() if k != 'gateway_extra'}, routing_flags=routing_flags, gpu_before=None if c.dry else gpu_snapshot())
             try:
                 front, procs = start(c, x, d)
             except Exception as e:  # noqa: BLE001
@@ -367,7 +429,7 @@ def summarize(c):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('stage', choices=['estimate', 'preflight', 'build', 'validate', 'run', 'summarize', 'all'])
+    p.add_argument('stage', choices=['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize', 'all'])
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--reps', type=int, default=3)
     p.add_argument('--requests', type=int, default=0, help='requests per run (default 300; dry run 40)')
@@ -375,8 +437,8 @@ if __name__ == '__main__':
     p.add_argument('--budget-gpu-hours', type=float, default=16.0)
     p.add_argument('--resume', action='store_true')
     a = p.parse_args(); c = Cfg(a)
-    stages = ['estimate', 'preflight', 'build', 'validate', 'run', 'summarize'] if a.stage == 'all' else [a.stage]
+    stages = ['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize'] if a.stage == 'all' else [a.stage]
     for s in stages:
         print(f'== {s}', flush=True)
-        {'estimate': estimate, 'preflight': preflight, 'build': build, 'validate': validate,
+        {'estimate': estimate, 'preflight': preflight, 'build': build, 'validate': validate, 'calibrate': calibrate,
          'run': lambda c: run(c, a.resume), 'summarize': summarize}[s](c)

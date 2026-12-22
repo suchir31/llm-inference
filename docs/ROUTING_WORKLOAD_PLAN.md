@@ -138,7 +138,7 @@ of group, so a group's prefix could be reused only by requests of the same tenan
 16 tenants = up to 384 distinct prefixes for us, while llama-server shares across tenants.
 Both cases now use **tenant = group** (`make_trace(..., tenant_mode='group')`, tenant
 `bench-g<group>`). The gateway's per-tenant limit is set to the run's concurrency
-(`-tenant-limit`), because a hot group may hold every slot. **Needs your confirmation.**
+(`-tenant-limit`), because a hot group may hold every slot. **Confirmed by the user 2026-12-22.**
 
 **Step 5a: R = 4 hit-rate simulation** (`python3 bench/routing_sim.py r4`; closed loop,
 Zipf 1.2, 20,000 requests, first 10% excluded; prefix-load with the router's real cost):
@@ -190,11 +190,11 @@ shifting, default 0) does not apply to shared prefixes.
 **Every llama-server run so far used `--cache-ram 0`** (P1 on this Mac, `upstream_pool.py`,
 `compare_server.py`, and the GPU plan): idle-slot reuse only. That understated llama-server
 whenever prompts recur under load. The GPU plan now uses **`--cache-ram 8192` (its default,
-stated explicitly)**: the best reasonable setting, as each server can hold
+stated explicitly; confirmed by the user 2026-12-22)**: the best reasonable setting, as each server can hold
 8192 / (1,132 x 192 KiB = 212 MiB) = **38 Case B prompts > 24 groups**. Simulated hit rate
 with it: **~100% in every Case B and Case A cell** (ours: 48-89%). A restore copies the saved
 state (~212 MiB at 1.7B) into the slot; the run measures what that costs in TTFT.
-Preflight requires host RAM >= 4 x 8 GiB + 16 GiB. Expect llama-server to lead on hit rate in
+Preflight requires >= 64 GB system RAM (see Machine spec). Expect llama-server to lead on hit rate in
 Case B; report it as is.
 
 **Step 8: matrix and estimate** (`python3 bench/scale_cuda.py estimate`):
@@ -206,7 +206,7 @@ Case B; report it as is.
 | A | 4 | 4, 8 | ours RR, prefix-load | 12 |
 
 84 runs x 300 requests, repetition-major (every cell of rep 0, then rep 1, then rep 2).
-Estimate: runs 2.13 h + setup 0.75 h = **2.9 h wall = 11.5 GPU-hours** on one 4-GPU host.
+Estimate: runs 2.13 h + setup 0.75 h = 2.9 h wall = 11.5 GPU-hours (superseded below: 12.1 with calibration).
 Assumed: 50 s overhead per run; requests/s per worker Case B 2.5 (4/worker) and 4.0
 (8/worker), Case A 6 and 10. At half those rates: ~15.5 GPU-hours. **Guard:** `estimate` refuses
 above `--budget-gpu-hours` (16), and `run` stops before any run that would pass 16 GPU-hours
@@ -217,3 +217,91 @@ per case, 40 requests, on battery; **functional check only, not performance**): 
 3,915 integration failures (R = 4); 4/4 runs ok, 160/160 requests; Case B prompts 1,092-1,171
 tokens (mean 1,107), same-group reuse 995 tokens; llama-server hit rate now measured; tenant
 limits applied (Case B 8, Case A 4). Artifacts: `artifacts/scale-cuda-dryrun/`.
+
+## Decisions confirmed (2026-12-22)
+
+1. **One tenant per group** in both cases (`tenant_mode='group'`; gateway `-tenant-limit` = run concurrency).
+2. **llama-server with its default 8,192 MiB RAM prompt cache** (`--cache-ram 8192`, stated explicitly).
+   Earlier llama-server results used `--cache-ram 0` and are labelled so.
+
+## Hotspot check (simulation only, `python3 bench/hotspot_sim.py`)
+
+Step-level model of our workers (8 slots, chunk 32, budget 128, R = 4, 32 output tokens) behind
+the gateway's real policies, closed loop, Case B (prompt 1,107, prefix 996 tokens, Zipf 1.2, 24
+groups, tenant = group), 6,000 requests, first 10% excluded. Gateway status and hints refresh
+every 1 s (the real poll interval); its in-flight count is live. **Assumed** GPU step time
+12 ms + 0.08 ms/token (not measured). TTFT includes queueing at the worker. "Peak queued" =
+requests waiting while all 8 slots are busy. Last row of each group: prefix-load with the
+values the calibration rule would set on this simulated worker (2.21 tokens/ms, 33.1 ms/request).
+
+| workers | req/worker | policy | busiest worker share (fair) | peak active / 8 | peak queued (all slots busy) | hit rate | TTFT mean | TTFT p95 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 4 | round-robin | 50% (50%) | 7 | 0 | 46% | 376 | 704 |
+| 2 | 4 | least-loaded | 50% (50%) | 4 | 0 | 47% | 374 | 700 |
+| 2 | 4 | prefix-only | 51% (50%) | 8 | 0 | 61% | 306 | 731 |
+| 2 | 4 | prefix-load (2.00 tok/ms, 5.0 ms) | 50% (50%) | 8 | 0 | 60% | 310 | 730 |
+| 2 | 4 | prefix-load (2.21 tok/ms, 33.1 ms) | 54% (50%) | 8 | 0 | 60% | 308 | 724 |
+| 2 | 8 | round-robin | 50% (50%) | 8 | 5 | 48% | 556 | 1208 |
+| 2 | 8 | least-loaded | 50% (50%) | 8 | 0 | 48% | 489 | 948 |
+| 2 | 8 | prefix-only | 55% (50%) | 8 | 8 | 58% | 474 | 1105 |
+| 2 | 8 | prefix-load (2.00 tok/ms, 5.0 ms) | 52% (50%) | 8 | 8 | 55% | 571 | 1410 |
+| 2 | 8 | prefix-load (2.21 tok/ms, 33.1 ms) | 51% (50%) | 8 | 8 | 51% | 582 | 1364 |
+| 4 | 4 | round-robin | 25% (25%) | 7 | 0 | 47% | 372 | 702 |
+| 4 | 4 | least-loaded | 25% (25%) | 4 | 0 | 46% | 379 | 702 |
+| 4 | 4 | prefix-only | 40% (25%) | 8 | 6 | 80% | 193 | 674 |
+| 4 | 4 | prefix-load (2.00 tok/ms, 5.0 ms) | 38% (25%) | 8 | 5 | 81% | 188 | 674 |
+| 4 | 4 | prefix-load (2.21 tok/ms, 33.1 ms) | 26% (25%) | 8 | 2 | 76% | 216 | 690 |
+| 4 | 8 | round-robin | 25% (25%) | 8 | 6 | 47% | 580 | 1253 |
+| 4 | 8 | least-loaded | 26% (25%) | 8 | 0 | 47% | 494 | 972 |
+| 4 | 8 | prefix-only | 39% (25%) | 8 | 21 | 77% | 455 | 1116 |
+| 4 | 8 | prefix-load (2.00 tok/ms, 5.0 ms) | 28% (25%) | 8 | 12 | 70% | 496 | 1377 |
+| 4 | 8 | prefix-load (2.21 tok/ms, 33.1 ms) | 27% (25%) | 8 | 15 | 60% | 563 | 1497 |
+
+Faster-GPU sensitivity (6 ms + 0.05 ms/token; calibrated 4.22 tokens/ms, 17.4 ms) shows the same
+pattern; full output in `artifacts/hotspot_sim.md` (regenerate with the command above).
+
+What it shows (model, not measurement):
+- **Hotspots are real with prefix-aware routing.** At 4 workers the busiest worker gets 39-40% of
+  requests under prefix-only (fair share 25%); at 8 per worker it peaks at 21 queued behind 8 busy
+  slots. Round-robin and least-loaded stay at 25-26%.
+- **4 x 4:** prefix-only / prefix-load (defaults) cut mean TTFT about in half vs RR/LL (188-193 vs
+  372-379 ms); p95 is similar (674 vs ~700 ms).
+- **4 x 8:** prefix-only has the best mean (455 ms) but least-loaded has the best p95 (972 vs 1,116 ms),
+  because the hot worker queues. Prefix-load (defaults) sits between on hits but has the worst p95 of
+  the prefix policies; calibrated prefix-load spreads load (27%) but loses hits (60%) and is worse
+  than prefix-only on mean and p95.
+- **2 workers:** small differences; at 2 x 8 least-loaded has the best p95.
+- **Does prefix-load differ from prefix-only once calibrated?** Yes at 4 workers: calibrated
+  prefix-load gives up hits for balance (4 x 4: 76% vs 80% hits, 216 vs 193 ms mean; 4 x 8: 60% vs
+  77%, 563 vs 455 ms). With the defaults it is close to prefix-only at 4 per worker. Hit rates are
+  below the idealised hit-rate simulation (89%) because hints are up to 1 s stale.
+- Simplifications: assumed linear step time; no tokenization or network time; the hint cap (256
+  per worker, newest of 4 retained prompts advertised to 832 tokens) is not modelled.
+
+## Routing calibration rule (fixed 2026-12-22, before any GPU result)
+
+- Flags already exist and keep their defaults: gateway `-prefill-rate` (tokens/ms; prefill cost per
+  token = 1 / rate; default 2) and `-load-penalty` (ms per request in flight; default 5). No new flags.
+- **Rule:** on the GPU host, `scale_cuda.py calibrate` measures both on **one** worker, **once**,
+  after validation and before the matrix: (a) prefill cost per token = least-squares slope of TTFT vs
+  uncached prompt tokens at concurrency 1 on a Case B trace (160 requests); (b) queue cost per
+  request = slope of mean TTFT vs requests in flight on a one-group trace (all hits) at 1, 2, 4, 8,
+  12, 16 in flight (the gateway admits 16 so requests beyond 8 queue at the worker). The values are
+  written to `calibration.json`, which `calibrate` refuses to overwrite; `run` refuses without it
+  and passes the same `-prefill-rate` / `-load-penalty` to every run of the matrix. **No tuning after
+  any routing result.** A non-positive prefill cost or negative queue cost stops the test.
+- These values change only prefix-load's choices; other policies ignore them.
+- Mac dry run exercised the stage (values not used for anything): 0.209 ms/token, 9.2 ms/request.
+
+## Trim and estimate
+
+With 1 worker, routing policy does not matter: Case B at 1 worker runs **one policy (least-loaded)
+plus llama-server** (12 of 84 runs); Case A runs only at 4 workers. Estimate
+(`scale_cuda.py estimate`): 84 runs, run time 2.13 h + setup 0.9 h (now including calibration) =
+**3.0 h wall = 12.1 GPU-hours** on one 4-GPU host; guard at 16.
+
+## Machine spec
+
+One host with >= 4 NVIDIA GPUs (>= 12 GB each) and **>= 64 GB system RAM**: each llama-server may hold
+up to 8 GiB of prompt cache (32 GiB for four), plus workers, client and OS. Preflight checks
+physical memory >= 64e9 bytes (64 GB) and stops otherwise.
