@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
         const std::vector<std::string> allowed = {
             "--backend",    "--port",  "--bind",    "--model",  "--fingerprint",
             "--slots",      "--queue", "--context", "--budget", "--chunk",
-            "--gpu-layers", "--cache", "--tick-ms", "--whole-chunks"};
+            "--gpu-layers", "--cache", "--tick-ms", "--whole-chunks", "--retained"};
         for (auto &[k, v] : args)
             if (std::find(allowed.begin(), allowed.end(), k) == allowed.end())
                 throw std::invalid_argument("unknown flag " + k);
@@ -56,6 +56,8 @@ int main(int argc, char **argv) {
         if (whole != "on" && whole != "off")
             throw std::invalid_argument("--whole-chunks");
         cfg.whole_chunks = whole == "on";
+        // Whole prompts the llama adapter keeps cached (default 4; 8 only after the numerical check).
+        const int retained = number("--retained", 4, 16);
         int port = number("--port", 9001, 65535), delay = std::stoi(get("--tick-ms", "0"));
         if (delay < 0 || delay > 1000)
             throw std::invalid_argument("tick delay");
@@ -76,7 +78,8 @@ int main(int argc, char **argv) {
             if (!args.count("--fingerprint"))
                 throw std::invalid_argument("llama requires model checksum fingerprint");
             backend = make_llama(get("--model", "models/model.gguf"), cfg.slots, cfg.context,
-                                 cfg.budget, std::stoi(get("--gpu-layers", "0")), caching);
+                                 cfg.budget, std::stoi(get("--gpu-layers", "0")), caching,
+                                 retained);
         }
 #endif
         else
@@ -118,7 +121,9 @@ int main(int argc, char **argv) {
                       {"whole_chunks", cfg.whole_chunks},
                       {"serving_config", "c" + std::to_string(cfg.chunk) + "-b" +
                                              std::to_string(cfg.budget) + "-w" +
-                                             (cfg.whole_chunks ? "1" : "0")},
+                                             (cfg.whole_chunks ? "1" : "0") +
+                                             (retained == 4 ? "" : "-r" + std::to_string(retained))},
+                      {"retained", retained},
                       {"ready", !scheduler.draining},
                       {"active", scheduler.active.load()},
                       {"queued", scheduler.queued.load()},

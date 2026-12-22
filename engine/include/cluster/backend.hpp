@@ -151,5 +151,5 @@ class FakeBackend : public ReferenceBackend {
     }
 };
 std::unique_ptr<Backend> make_llama(const std::string &path, int slots, int context, int budget,
-                                    int gpu_layers, bool cache);
+                                    int gpu_layers, bool cache, int retained = 4);
 } // namespace cluster

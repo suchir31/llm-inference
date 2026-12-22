@@ -29,13 +29,16 @@ class LlamaBackend final : public Backend {
     std::vector<Saved> saved;
     std::map<int, Token> next;
     int slots;
+    int retained; // whole prompts kept in cache sequences slots..slots+retained-1
     bool cache;
     uint64_t age = 0;
 
   public:
     LlamaBackend(const std::string &path, int slots_, int context, int budget, int gpu,
-                 bool caching)
-        : slots(slots_), cache(caching) {
+                 bool caching, int retained_)
+        : slots(slots_), retained(retained_), cache(caching) {
+        if (retained < 1 || retained > 16)
+            throw std::invalid_argument("retained");
         llama_backend_init();
         auto mp = llama_model_default_params();
         mp.n_gpu_layers = gpu;
@@ -44,10 +47,10 @@ class LlamaBackend final : public Backend {
             throw std::runtime_error("model_load");
         vocab = llama_model_get_vocab(model.get());
         auto cp = llama_context_default_params();
-        cp.n_ctx = (slots + 4) * context;
+        cp.n_ctx = (slots + retained) * context;
         cp.n_batch = budget;
         cp.n_ubatch = budget;
-        cp.n_seq_max = slots + 4;
+        cp.n_seq_max = slots + retained;
         cp.n_threads = 4;
         cp.n_threads_batch = 4;
         cp.kv_unified = true;
@@ -200,7 +203,7 @@ class LlamaBackend final : public Backend {
                 return;
             }
         int cache_id = slots + int(saved.size());
-        if (saved.size() == 4) {
+        if (int(saved.size()) == retained) {
             auto it = std::min_element(saved.begin(), saved.end(),
                                        [](auto &a, auto &b) { return a.age < b.age; });
             cache_id = it->seq;
@@ -218,7 +221,7 @@ class LlamaBackend final : public Backend {
     }
 };
 std::unique_ptr<Backend> make_llama(const std::string &path, int slots, int context, int budget,
-                                    int gpu, bool cache) {
-    return std::make_unique<LlamaBackend>(path, slots, context, budget, gpu, cache);
+                                    int gpu, bool cache, int retained) {
+    return std::make_unique<LlamaBackend>(path, slots, context, budget, gpu, cache, retained);
 }
 } // namespace cluster
