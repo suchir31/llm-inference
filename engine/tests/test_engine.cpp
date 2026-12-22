@@ -1,5 +1,7 @@
 #include "cluster/scheduler.hpp"
 #include <iostream>
+#include <map>
+#include <set>
 #include <random>
 #include <thread>
 using namespace cluster;
@@ -41,7 +43,160 @@ static std::string output(Backend &b, int chunk, bool parallel = false) {
     }
     return text;
 }
+// P3: records how many tokens each sequence contributed to each evaluated batch.
+struct RecordingBackend : FakeBackend {
+    std::vector<std::map<int, size_t>> batches;
+    void evaluate(const std::vector<Input> &batch) override {
+        std::map<int, size_t> m;
+        for (auto &i : batch)
+            m[i.seq]++;
+        batches.push_back(m);
+        FakeBackend::evaluate(batch);
+    }
+};
+// Starts d long-running decoders, then one long prompt (301 tokens); returns the long
+// prompt's prefill chunk sizes and checks every step's batch stays within budget.
+static std::vector<size_t> chunks_with_decoders(size_t d, size_t chunk, size_t budget, bool whole) {
+    RecordingBackend b;
+    Config c;
+    c.chunk = chunk;
+    c.budget = budget;
+    c.whole_chunks = whole;
+    Scheduler s(b, c);
+    std::vector<std::shared_ptr<Request>> dec;
+    for (size_t i = 0; i < d; ++i)
+        dec.push_back(s.submit(std::string(1, char('a' + i)), "m/d" + std::to_string(i), 500));
+    for (int i = 0; i < 3; ++i)
+        s.tick();
+    std::set<int> decoders;
+    for (auto &kv : b.seqs)
+        decoders.insert(kv.first);
+    CHECK(decoders.size() == d);
+    b.batches.clear();
+    auto r = s.submit(std::string(300, 'z'), "m/long", 2);
+    std::vector<size_t> out;
+    for (int i = 0; i < 50 && !r->done; ++i) {
+        s.tick();
+        for (auto &r2 : dec)
+            drain(r2);
+    }
+    CHECK(r->done);
+    for (auto &m : b.batches) {
+        size_t total = 0, decode = 0;
+        for (auto &kv : m) {
+            total += kv.second;
+            if (decoders.count(kv.first)) {
+                CHECK(kv.second == 1);
+                ++decode;
+            } else if (out.size() < 3 || kv.second > 1)
+                out.push_back(kv.second);
+        }
+        CHECK(total <= budget);
+        CHECK(decode == d); // decoders are never displaced by prefill
+        if (out.size() >= 3 && out[0] + out[1] + out[2] >= 301)
+            break;
+    }
+    for (auto &x : dec)
+        x->cancel = true;
+    s.tick();
+    return out;
+}
 int main(int argc, char **argv) {
+    test("whole_chunks_config_requires_chunk_plus_slots", [] {
+        FakeBackend b;
+        Config c;
+        c.chunk = 128;
+        c.budget = 135;
+        c.whole_chunks = true;
+        bool threw = false;
+        try {
+            Scheduler s(b, c);
+        } catch (const std::invalid_argument &) {
+            threw = true;
+        }
+        CHECK(threw);
+        c.budget = 136;
+        Scheduler ok(b, c);
+    });
+    test("whole_chunks_full_128_with_0_to_7_decoders", [] {
+        for (size_t d = 0; d <= 7; ++d) {
+            auto got = chunks_with_decoders(d, 128, 136, true);
+            CHECK(got.size() >= 3);
+            CHECK(got[0] == 128 && got[1] == 128 && got[2] == 45);
+        }
+    });
+    test("legacy_chunk128_budget128_shrinks_with_decoders", [] {
+        // Documents the legacy behaviour P3 fixes: chunk = 128 - d when d sequences decode.
+        for (size_t d = 0; d <= 7; ++d) {
+            auto got = chunks_with_decoders(d, 128, 128, false);
+            CHECK(!got.empty() && got[0] == 128 - d);
+        }
+    });
+    test("legacy_chunk32_unchanged", [] {
+        for (size_t d = 0; d <= 7; ++d) {
+            auto got = chunks_with_decoders(d, 32, 128, false);
+            CHECK(got.size() >= 3 && got[0] == 32 && got[1] == 32 && got[2] == 32);
+        }
+    });
+    test("whole_chunks_multiple_prefills_no_partial_no_starvation", [] {
+        RecordingBackend b;
+        Config c;
+        c.chunk = 128;
+        c.budget = 136;
+        c.whole_chunks = true;
+        Scheduler s(b, c);
+        std::vector<std::shared_ptr<Request>> rs;
+        for (int i = 0; i < 3; ++i) // three long-running decoders
+            rs.push_back(s.submit(std::string(1, char('a' + i)), "m/d" + std::to_string(i), 60));
+        s.tick();
+        s.tick();
+        b.batches.clear();
+        for (int i = 0; i < 5; ++i) // five prompts of 301 tokens arrive together
+            rs.push_back(s.submit(std::string(300, char('k' + i)), "m/p" + std::to_string(i), 3));
+        std::map<int, size_t> remaining;
+        std::map<int, size_t> waiting; // consecutive steps a started prefill went unserved
+        size_t max_wait = 0;
+        for (int step = 0; step < 400; ++step) {
+            std::set<int> before;
+            for (auto &kv : b.seqs)
+                before.insert(kv.first);
+            s.tick();
+            for (auto &r : rs)
+                drain(r);
+            if (b.batches.empty())
+                continue;
+            auto &m = b.batches.back();
+            size_t total = 0;
+            for (auto &kv : m)
+                total += kv.second;
+            CHECK(total <= 136);
+            for (auto &kv : m) {
+                if (kv.second == 1 && (!remaining.count(kv.first) || !remaining[kv.first]))
+                    continue; // decode token (original decoder, or a prompt past prefill)
+                if (!remaining.count(kv.first))
+                    remaining[kv.first] = 301;
+                CHECK(kv.second == std::min<size_t>(128, remaining[kv.first]));
+                remaining[kv.first] -= kv.second;
+            }
+            for (auto &kv : remaining)
+                if (kv.second > 0) {
+                    waiting[kv.first] = m.count(kv.first) ? 0 : waiting[kv.first] + 1;
+                    max_wait = std::max(max_wait, waiting[kv.first]);
+                }
+            bool all = true;
+            for (auto &r : rs)
+                all = all && r->done;
+            if (all)
+                break;
+        }
+        for (auto &r : rs)
+            CHECK(r->done);
+        CHECK(remaining.size() == 5);
+        for (auto &kv : remaining)
+            CHECK(kv.second == 0);
+        CHECK(max_wait <= 8); // rotation serves every started prefill within one slot cycle
+        CHECK(b.seqs.empty());
+    });
     test("single_no_duplicate_first_token", [] {
         FakeBackend b;
         Scheduler s(b);
@@ -334,6 +489,40 @@ int main(int argc, char **argv) {
         ReferenceBackend a, b, c;
         CHECK(output(a, 1) == output(b, 7, true));
         CHECK(output(a, 1) == output(c, 32));
+    });
+    test("randomized_scheduler_whole_chunks", [] {
+        std::mt19937 rng(11);
+        FakeBackend b;
+        Config c;
+        c.chunk = 128;
+        c.budget = 136;
+        c.whole_chunks = true;
+        Scheduler s(b, c);
+        std::vector<std::shared_ptr<Request>> rs;
+        for (int i = 0; i < 1000; ++i) {
+            if (i % 3 == 0) {
+                try {
+                    rs.push_back(s.submit(std::string(rng() % 400 + 1, char('a' + rng() % 26)),
+                                          "m/t", rng() % 30 + 1));
+                } catch (...) {
+                }
+            }
+            if (!rs.empty() && rng() % 4 == 0)
+                rs[rng() % rs.size()]->cancel = true;
+            s.tick();
+            for (auto r : rs)
+                drain(r);
+        }
+        for (int i = 0; i < 2000; ++i) {
+            s.tick();
+            for (auto r : rs)
+                drain(r);
+        }
+        CHECK(s.max_batch <= 136);
+        CHECK(!s.active);
+        CHECK(!s.queued);
+        CHECK(b.seqs.empty());
+        b.cache.check({});
     });
     test("randomized_scheduler", [] {
         std::mt19937 rng(7);

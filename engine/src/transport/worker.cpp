@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "cluster/scheduler.hpp"
 #include "httplib.h"
 #include "json.hpp"
@@ -34,7 +35,7 @@ int main(int argc, char **argv) {
         const std::vector<std::string> allowed = {
             "--backend",    "--port",  "--bind",    "--model",  "--fingerprint",
             "--slots",      "--queue", "--context", "--budget", "--chunk",
-            "--gpu-layers", "--cache", "--tick-ms"};
+            "--gpu-layers", "--cache", "--tick-ms", "--whole-chunks"};
         for (auto &[k, v] : args)
             if (std::find(allowed.begin(), allowed.end(), k) == allowed.end())
                 throw std::invalid_argument("unknown flag " + k);
@@ -50,6 +51,11 @@ int main(int argc, char **argv) {
         cfg.context = number("--context", 2048, 8192);
         cfg.budget = number("--budget", 128, 4096);
         cfg.chunk = number("--chunk", 32, 4096);
+        // P3 opt-in (default off until reviewed): schedule prefill only in whole chunks.
+        std::string whole = get("--whole-chunks", "off");
+        if (whole != "on" && whole != "off")
+            throw std::invalid_argument("--whole-chunks");
+        cfg.whole_chunks = whole == "on";
         int port = number("--port", 9001, 65535), delay = std::stoi(get("--tick-ms", "0"));
         if (delay < 0 || delay > 1000)
             throw std::invalid_argument("tick delay");
@@ -104,10 +110,16 @@ int main(int argc, char **argv) {
             json s = {{"generation", generation},
                       {"fingerprint", fingerprint},
                       {"backend", kind},
+                      {"chunk", cfg.chunk},
+                      {"budget", cfg.budget},
+                      {"whole_chunks", cfg.whole_chunks},
+                      {"serving_config", "c" + std::to_string(cfg.chunk) + "-b" +
+                                             std::to_string(cfg.budget) + "-w" +
+                                             (cfg.whole_chunks ? "1" : "0")},
                       {"ready", !scheduler.draining},
                       {"active", scheduler.active.load()},
                       {"queued", scheduler.queued.load()},
-                      {"queue_ms", scheduler.queued.load() * 5.0},
+                      {"queue_ms", scheduler.pending_age_ms()},  // measured head-of-line wait
                       {"capacity_tokens", cfg.slots * cfg.context},
                       {"available_tokens", (cfg.slots - scheduler.active.load()) * cfg.context},
                       {"context", cfg.context},
@@ -244,22 +256,69 @@ int main(int argc, char **argv) {
         std::atomic<bool> run{true};
         std::thread engine([&] {
             auto drain_at = Clock::time_point::max();
+#ifdef CLUSTER_DIAG
+            // P1.5 diagnostic build only: per-component loop timing and variants.
+            auto envi = [](const char *k, long d) { auto v = std::getenv(k); return v ? std::atol(v) : d; };
+            const long diag_sleep_us = envi("DIAG_SLEEP_US", -1) /* -1: production wait_for_work */, diag_update_ms = envi("DIAG_UPDATE_MS", 0);
+            double t_tick = 0, t_update = 0, t_sleep = 0, t_tick_busy = 0;
+            long n = 0, n_busy = 0;
+            auto last_print = Clock::now(), last_update = Clock::now();
+#endif
             while (run) {
+#ifdef CLUSTER_DIAG
+                auto t0 = Clock::now();
+                bool busy = scheduler.active.load() > 0;
+#endif
                 if (stopping) {
                     scheduler.draining = true;
                     if (drain_at == Clock::time_point::max())
                         drain_at = Clock::now() + std::chrono::seconds(5);
                 }
                 scheduler.tick();
+#ifdef CLUSTER_DIAG
+                auto t1 = Clock::now();
+#endif
                 if (!backend->healthy())
                     scheduler.draining = true;
+#ifdef CLUSTER_DIAG
+                if (diag_update_ms == 0 || Clock::now() - last_update >= std::chrono::milliseconds(diag_update_ms)) {
+                    update();
+                    last_update = Clock::now();
+                }
+                auto t2 = Clock::now();
+#else
                 update();
+#endif
                 if (stopping &&
                     ((!scheduler.active && !scheduler.queued) || Clock::now() > drain_at)) {
                     server.stop();
                     break;
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(delay ? delay : 1));
+#ifdef CLUSTER_DIAG
+                if (delay)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+                else if (diag_sleep_us > 0)
+                    std::this_thread::sleep_for(std::chrono::microseconds(diag_sleep_us));
+                else if (diag_sleep_us < 0)
+                    scheduler.wait_for_work(std::chrono::milliseconds(50));
+                auto t3 = Clock::now();
+                auto us = [](auto d) { return std::chrono::duration<double, std::micro>(d).count(); };
+                t_tick += us(t1 - t0); t_update += us(t2 - t1); t_sleep += us(t3 - t2); ++n;
+                if (busy) { t_tick_busy += us(t3 - t0); ++n_busy; }
+                if (t3 - last_print > std::chrono::seconds(2) && n_busy) {
+                    std::cerr << json{{"event", "diag"}, {"loops", n}, {"busy_loops", n_busy},
+                                      {"tick_us", t_tick / n}, {"update_us", t_update / n},
+                                      {"sleep_us", t_sleep / n}, {"busy_loop_us", t_tick_busy / n_busy}}.dump() << "\n";
+                    t_tick = t_update = t_sleep = t_tick_busy = 0; n = n_busy = 0; last_print = t3;
+                }
+#else
+                // No sleep while sequences are active or queued (a 1 ms sleep cost ~4 ms per
+                // step on macOS, P1.5); block on the scheduler's condition variable when idle.
+                if (delay)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+                else
+                    scheduler.wait_for_work(std::chrono::milliseconds(50));
+#endif
             }
             scheduler.shutdown();
         });

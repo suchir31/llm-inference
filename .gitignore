@@ -14,3 +14,7 @@ bench/results/
 *.pem
 *.key
 .aws/
+
+# worktree symlinks to shared dependencies
+/third_party
+/.tools
