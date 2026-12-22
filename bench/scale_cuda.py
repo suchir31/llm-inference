@@ -155,12 +155,14 @@ def estimate(c):
 
 
 def gpus():
+    if not shutil.which('nvidia-smi'): return []
     p = sh(['nvidia-smi', '--query-gpu=index,name,memory.total,driver_version', '--format=csv,noheader'],
            capture_output=True, text=True)
     return [l.strip() for l in p.stdout.splitlines() if l.strip()] if p.returncode == 0 else []
 
 
 def gpu_snapshot():
+    if not shutil.which('nvidia-smi'): return 'nvidia-smi unavailable'
     p = sh(['nvidia-smi', '--query-gpu=index,temperature.gpu,clocks.sm,utilization.gpu,memory.used,power.draw',
             '--format=csv,noheader'], capture_output=True, text=True)
     return p.stdout.strip() if p.returncode == 0 else 'nvidia-smi unavailable'
