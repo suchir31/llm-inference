@@ -120,3 +120,12 @@ Prefix-load is modelled with the router's real cost, `uncached/prefill_rate + mi
 load x load_penalty)` with the gateway defaults (2 tokens/ms, 5 ms), which
 `scale_cuda.py` uses; the earlier "2 more in flight" spill rule is retired. Sensitivity:
 20 tokens/ms.
+
+### GPU correctness rule (fixed 2026-12-22, before any GPU run)
+
+- **Hard gate on CUDA:** adapter vs direct llama.cpp, same schedule, same R (4):
+  **0 integration failures** (`bench/scale_cuda.py validate`; no comparisons = fail).
+- **Reported, not gated on CUDA:** per-scenario margin change, next-token flips,
+  trajectory changes, strict failures. The 0.018982 margin limit was measured on Metal with
+  the 135M model and does not transfer to CUDA / 1.7B.
+- This changes no Metal limit and no past result.

@@ -9,7 +9,8 @@ Stages, in order (each refuses to start if the previous one has not passed):
   estimate   print the run matrix, wall time and GPU-hours
   preflight  nvidia-smi, toolchain, download + SHA-256-check the pinned model
   build      CUDA builds of our engine (build-cuda) and pinned upstream llama-server (build-baseline-cuda)
-  validate   adapter-vs-upstream held-out check on CUDA (serving_validation); requires 0 integration failures
+  validate   adapter vs direct llama.cpp on CUDA, same schedule, R = 4: 0 integration failures (hard gate);
+             margin change, flips, trajectory changes reported, not gated
   run        the matrix: workers {1,2,4} x load per worker {4,8} x
              {ours: round-robin, least-loaded, prefix-load (one policy at 1 worker); upstream pool}, 3 reps
   summarize  table with TTFT/TPOT/end-to-end p50/p95, tok/s, scaling efficiency vs 1 worker
@@ -137,18 +138,34 @@ def build(c):
     print('build ok')
 
 
+RETAINED = 4  # retained prompts per worker; R = 8 not accepted (docs/RETAINED_PROMPTS.md)
+
+
 def validate(c):
+    """GPU correctness rule (fixed 2026-12-22, docs/ROUTING_WORKLOAD_PLAN.md):
+    HARD GATE: adapter vs direct llama.cpp, same schedule, same R: 0 integration failures
+    (and at least one comparison). REPORTED, NOT GATED: per-scenario margin change,
+    next-token flips, trajectory changes, strict failures. The Metal/135M limit 0.018982
+    does not transfer to CUDA/1.7B. No Metal limit or past result changes."""
+    import p3_numeric
     d = c.out/'validate'; d.mkdir(parents=True, exist_ok=True)
     with open(d/'results.jsonl', 'w') as f, open(d/'stderr.log', 'w') as e:
-        rc = sh([str(c.build/'serving_validation'), str(c.model), 'tests/fixtures/p02-heldout.json', '99'],
+        rc = sh([str(c.build/'serving_validation'), str(c.model), 'tests/fixtures/p02-heldout.json', '99',
+                 '0', '32', '128', '0', str(RETAINED)],
                 env={'CUDA_VISIBLE_DEVICES': '0'}, stdout=f, stderr=e).returncode
     summ = [json.loads(l) for l in (d/'results.jsonl').read_text().splitlines() if '"summary"' in l]
     if not summ: sys.exit(f'validation produced no summary (exit {rc}); see {d}/stderr.log')
-    s = summ[-1]; s['exit'] = rc; (d/'summary.json').write_text(json.dumps(s, indent=1))
-    print('validate:', json.dumps(s))
-    if s['integration_failures'] != 0:
-        sys.exit('STOP: adapter-vs-upstream integration failures on this backend; do not run the matrix')
-    print('validate ok: 0 integration failures (strict serving failures are reported, not gating)')
+    s = summ[-1]; s['exit'] = rc; s['retained'] = RETAINED
+    per = p3_numeric.summarize(d/'results.jsonl')['scenarios']
+    s['reported_not_gated'] = {sc: {k: v[k] for k in ('max_abs', 'max_margin_delta', 'next_token_flips',
+                                                       'trajectory_changes', 'strict_failures', 'min_top5_overlap')}
+                               for sc, v in per.items()}
+    (d/'summary.json').write_text(json.dumps(s, indent=1))
+    print('validate:', json.dumps({k: s[k] for k in ('integration_comparisons', 'integration_failures', 'retained', 'exit')}))
+    for sc, v in s['reported_not_gated'].items(): print('  reported, not gated:', sc, json.dumps(v))
+    if s.get('integration_comparisons', 0) < 1 or s['integration_failures'] != 0:
+        sys.exit('STOP: adapter-vs-direct integration failures (or no comparisons) on this backend; do not run the matrix')
+    print('validate ok: 0 integration failures (margin/flips/trajectories reported, not gating)')
 
 
 def wait(url, timeout=300):
