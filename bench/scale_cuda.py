@@ -187,7 +187,7 @@ def start(c, x, d):
         if not wait(r): raise RuntimeError(f'not ready: {r}')
     if x['system'] == 'ours':
         cmd = [str(c.build/'gateway'), '-listen', f'127.0.0.1:{c.gateway_port}', '-workers', ','.join(u for u, _ in urls),
-               '-policy', x['policy'], '-fingerprint', fp, '-serving-config', 'c32-b128-w0']
+               '-policy', x['policy'], '-fingerprint', fp, '-serving-config', 'c32-b128-w0', '-worker-slots', '8']
         front = f'http://127.0.0.1:{c.gateway_port}'; ready = front+'/readyz'
     else:
         cmd = [PY, 'bench/dispatch.py', '--urls', ','.join(u for u, _ in urls), '--policy', x['policy'],
@@ -223,7 +223,7 @@ def run(c, resume):
             n = name(x)
             if n in done: continue
             d = c.out/'runs'/n; d.mkdir(parents=True, exist_ok=True)
-            rows = p1_workloads.make_trace(c.requests, 700+x['rep'], 0.7, 'medium', 'zipf', 'plain')
+            rows = p1_workloads.make_trace(c.requests, 700+x['rep'], 0.7, 'medium', 'zipf', 'plain', tenants=16)  # stays under the per-tenant limit of 8
             (d/'trace.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
             rec = dict(name=n, **x, gpu_before=None if c.dry else gpu_snapshot())
             try:

@@ -93,7 +93,16 @@ with 50% overlap, a 200-request run warms its own cache within the first request
 Upstream leads at every closed-loop level. At concurrency 32 our gateway's per-tenant
 admission limit (8 per tenant, 4 tenants) rejected 308 of 600 requests in valid runs;
 upstream has no admission control, so this cell is **not like-for-like** (rejections
-stay in denominators; TTFT is over successes). At 1 req/s open loop the two tie;
+stay in denominators; TTFT is over successes).
+
+> **Affected by gateway limits (marked 2026-12-22).** The 5 closed-loop concurrency-32
+> prefix-load runs (`load/r{0..4}-c4-prefix-load-warm`) are the only Phase 2 runs that
+> had more than 24 requests in flight through our gateway (peak 32, reconstructed from
+> client send and finish times). Besides the per-tenant limit, the gateway's then
+> hard-coded limit of 24 concurrently active requests held at most 24 streaming. Treat
+> this cell as a measurement of the old admission limits, not of serving capacity.
+> Fixed on branch `fix/gateway-limits-pacing` (`-max-active`, default workers × slots;
+> `-tenant-limit`; `-max-queue`); not re-measured. At 1 req/s open loop the two tie;
 upstream's TTFT there is ~3x its closed-loop concurrency-1 value, plausibly GPU
 power-state ramp-down between sparse requests. Not investigated; labeled observation.
 
