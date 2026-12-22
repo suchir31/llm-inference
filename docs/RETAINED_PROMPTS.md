@@ -31,6 +31,26 @@ Fixture `tests/fixtures/p02-heldout.json`, Metal (`GPU 99`), chunk 32, batch 128
    - Strict failures and evictions are reported, not gated (P0.2: 38/51 strict failures, 90 evictions).
 3. Any criterion failing -> R stays 4, stop and report. No limit changes after seeing results.
 
-## Results
+## Results (2026-12-22, Metal, on battery; numerical run, not a performance run)
 
-(pending)
+1. R=4: **byte-identical** to P0.2 (`artifacts/retained/r4/results.jsonl`, `cmp` clean).
+2. R=8: **FAIL**, on max margin change only (`artifacts/retained/r8/results.jsonl`).
+
+| Scenario | max_abs | traj. | flips | min top-5 | max margin change | Result |
+|---|---|---|---|---|---|---|
+| Limit | <= 0.064598 | <= 1 | <= 1 | >= 0.8 | <= 0.018982 | |
+| full_prefix_hit | 0.032728 | 0 | 0 | 0.8 | **0.022232** (long_records step 98) | **fail** |
+| cross_tenant_miss | 0.033322 | 0 | 0 | 1.0 | 0.011173 | pass |
+| fixed_chunk16 | 0.064598 | 1 | 1 | 0.8 | **0.022808** (long_records step 69) | **fail** |
+| mixed_batch | 0.042501 | 0 | 0 | 1.0 | 0.012472 | pass |
+| eviction_during_decode | 0.037540 | 1 | 1 | 0.8 | **0.019302** (long_records step 113) | **fail** |
+| cancel_id_reuse | 0.030954 | 0 | 0 | 1.0 | 0.010559 | pass |
+| after_eviction | 0.037238 | 0 | 0 | 0.8 | 0.010685 | pass |
+| shared_conversation | 0.018981 | 0 | 0 | 0.8 | 0.007126 | pass |
+
+Integration 0 / 3,915 failures (max_abs 0); multi-token failures 2 (limit 2); strict
+failures 45/51 (R=4: 38/51); evictions 86 (R=4: 90). 4 of 3,018 equal-history steps exceed
+0.018982 at R=8 (0 at R=4); the next token is unchanged at all four.
+
+**Decision per the rule: R stays 4.** Retained 8 is not numerically accepted; the flag
+exists but its default is 4 and no result uses 8.
