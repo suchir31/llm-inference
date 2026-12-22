@@ -1,6 +1,8 @@
 # Routing workload redesign for the GPU scaling test (plan only, 2026-12-22)
 
-Status: **plan; nothing implemented, nothing rented.** Both cases below are fixed before
+Status: **plan; nothing rented.** Update 2026-12-22: R = 8 was **not accepted, cause not
+established** (`docs/RETAINED_PROMPTS.md`); every case runs at **R = 4**. See "R = 4 plan" at the end.
+Original status: plan; nothing implemented, nothing rented. Both cases below are fixed before
 any GPU run, and both are reported whatever the results.
 
 ## Retained prompts per worker: 4 → 8
@@ -100,3 +102,21 @@ Uniform popularity (sensitivity, 24 groups): 4 workers, R = 8: RR/LL 34%, prefix
 2. Generator parameters for groups and prefix length; Case A and Case B traces fixed and hashed.
 3. `bench/scale_cuda.py`: run both cases; report hit rate with every row. Roughly doubles
    run count (120 runs, ~5.7 h, ~23 GPU-hours on one 4-GPU host).
+
+## R = 4 plan (2026-12-22)
+
+R = 8 failed its numerical check, so both cases run with **4 retained prompts per worker**.
+Case B is unchanged (24 groups, ~1,000-token prefixes). **4 workers x 4 retained = 16
+prompts < 24 groups: not every group fits, even with perfect routing.**
+
+### Gate (fixed before the R = 4 simulation)
+
+Simulate R = 4 hit rates for round-robin, least-loaded, prefix-only, prefix-load and
+llama-server. **If prefix-load is not at least 10 points above round-robin in every
+multi-worker Case B cell (2 and 4 workers x 4 and 8 per worker), stop and report** before
+the KV check, metrics, matrix or dry run.
+
+Prefix-load is modelled with the router's real cost, `uncached/prefill_rate + min(1000,
+load x load_penalty)` with the gateway defaults (2 tokens/ms, 5 ms), which
+`scale_cuda.py` uses; the earlier "2 more in flight" spill rule is retired. Sensitivity:
+20 tokens/ms.

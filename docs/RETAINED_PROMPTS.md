@@ -52,5 +52,6 @@ Integration 0 / 3,915 failures (max_abs 0); multi-token failures 2 (limit 2); st
 failures 45/51 (R=4: 38/51); evictions 86 (R=4: 90). 4 of 3,018 equal-history steps exceed
 0.018982 at R=8 (0 at R=4); the next token is unchanged at all four.
 
-**Decision per the rule: R stays 4.** Retained 8 is not numerically accepted; the flag
-exists but its default is 4 and no result uses 8.
+**Decision per the rule: R stays 4.** Retained 8: **not accepted, cause not established**
+(user decision 2026-12-22: not investigated). The flag is kept; its default is 4 and no
+result uses 8.
