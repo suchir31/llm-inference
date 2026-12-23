@@ -1,5 +1,7 @@
 # GPU runbook (prepared 2026-12-22; nothing rented)
 
+Step-by-step AWS commands (launch, timer, pilot, copy back, cleanup): [GPU_PILOT_RUNBOOK.md](GPU_PILOT_RUNBOOK.md).
+
 Everything below needs the user's approval before any money is spent. Never push; the code
 travels as a local bundle.
 
