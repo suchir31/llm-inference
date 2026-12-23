@@ -1,0 +1,64 @@
+{
+  "requests": 248,
+  "successes": 248,
+  "failures": 0,
+  "elapsed_s": 10.084534417,
+  "requests_per_s": 24.592112014802993,
+  "output_tokens_per_s": 375.5255169357215,
+  "ttft_mean_ms": 145.43262314112908,
+  "ttft_p50_ms": 67.43595900000088,
+  "ttft_p95_ms": 504.5266669999999,
+  "ttft_p99_ms": 725.7350830000001,
+  "tpot_p50_ms": 10.201167999999981,
+  "tpot_p99_ms": 22.36375466666665,
+  "queue_p50_ms": null,
+  "reused_tokens": 191167,
+  "cache_hit_token_ratio": 0.6928524571151051,
+  "rejection_rate": 0.0,
+  "deadline_misses": 0,
+  "interrupted_streams": 0,
+  "goodput_requests_per_s": 24.592112014802993,
+  "goodput_targets_ms": {
+    "ttft": 1000,
+    "tpot": 100
+  },
+  "p99_warning": "unstable: fewer than 1000 successful samples",
+  "cpu": {
+    "method": "getrusage+ps",
+    "window": "load period only (release of all client processes to completion of the last request)",
+    "load_s": 10.084534417,
+    "client_processes": [
+      {
+        "process": 0,
+        "pid": 7909,
+        "threads": 4,
+        "requests": 119,
+        "load_s": 10.046962833,
+        "cpu_pct": 1.3219119270927233
+      },
+      {
+        "process": 1,
+        "pid": 7910,
+        "threads": 4,
+        "requests": 129,
+        "load_s": 10.084206,
+        "cpu_pct": 1.3010245923179278
+      }
+    ],
+    "coordinator_pct": 1.319396558116779,
+    "client_max_pct": 1.3219119270927233,
+    "client_total_pct": 3.9423330775274303,
+    "monitored": {
+      "front": 2.5782052918745073
+    }
+  },
+  "duration": {
+    "target_s": 10.0,
+    "last_issue_s": 9.966416835784912,
+    "issued": 248,
+    "trace_requests": 600,
+    "trace_exhausted": false
+  },
+  "client_processes": 2,
+  "peak_process_rss_kib": 1988400
+}

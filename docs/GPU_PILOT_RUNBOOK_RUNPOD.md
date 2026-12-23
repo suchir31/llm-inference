@@ -3,9 +3,11 @@
 **Done:** 2026-12-23, 2x RTX 4090 pod, 2-GPU pilot. Recorded result: **FAIL** (client CPU 76.9% of
 one core; rule < 70%). See [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md).
 
-**Next, only with the user's OK:** one 4-GPU pod. First the pilot again on 2 of its 4 GPUs, with the
-new measurement settings. Then the full matrix on all 4, only after a pilot PASS and a second OK.
-Time and cost: see the end of this page.
+**Next, only with the user's OK (plan changed 2026-12-23): one 2-GPU pod.** First the pilot again with
+the new measurement settings. Then `scale_cuda.py all --mode 2gpu` (42 of the 84 runs, those valid with
+1 or 2 workers), **only after a pilot PASS and the user's OK**. Plan, dropped runs ("not tested on
+GPU") and time: [GPU_2GPU_PLAN.md](GPU_2GPU_PLAN.md). The 4-GPU plan stays at the end of this page,
+for a later session.
 
 The user creates, stops and deletes pods. Never push; the code travels as a local bundle. No
 engine or gateway code, threshold or pass rule changes on the pod. If a setup or bench script
@@ -21,20 +23,20 @@ total is reported. Pilot scaling uses the median of the 3 reps. Details:
 
 ## Console settings (one pod, Secure Cloud, On-Demand)
 
-| Setting | 4-GPU pod (pilot, then full matrix) |
+| Setting | 2-GPU pod (pilot, then 2gpu mode) |
 |---|---|
 | Cloud / pricing | Secure Cloud, On-Demand (not Spot/interruptible) |
-| GPU | 4x of **one** model, used for both the pilot and the matrix (the calibration is per GPU model). RTX 4090 matches the 2026-12-23 pilot; L4 matches the original plan |
+| GPU | 2x of **one** model, used for both the pilot and the matrix (the calibration is per GPU model). RTX 4090 matches the 2026-12-23 pilot; L4 matches the original plan |
 | Image (template) | a RunPod PyTorch image with the CUDA **devel** toolkit (`nvcc`), for example `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` (the 2026-12-23 image worked with CUDA 13.2) |
 | Container disk | 30 GB (system packages; **wiped when the pod stops**) |
 | **Volume disk, mounted at `/workspace`** | **60 GB, required.** Holds code, builds (~5 GB), model (1.1 GB), traces and results; kept when the pod stops. The 2026-12-23 pod had **no** volume disk, so a stop wiped everything not yet copied |
-| Minimum vCPUs | **32** (4 workers or llama-servers × 4 threads, up to 8 client processes, gateway, builds). 2026-12-23 pod: 35 |
-| Minimum RAM | **64 GB** available to the pod (the full-run preflight checks it, container limit included; llama-server may hold 8 GiB of prompt cache each) |
+| Minimum vCPUs | **16** (2 workers or llama-servers × 4 threads, up to 4 client processes, gateway, builds). 2026-12-23 pod: 35 |
+| Minimum RAM | **32 GB** available to the pod (pilot and 2gpu preflight check it, container limit included; llama-server may hold 8 GiB of prompt cache each) |
 | Ports | TCP 22 only ("SSH over exposed TCP"); no HTTP ports |
 | Environment variables | none |
 
 The vCPU and RAM shown on the GPU card are what the pod gets. Read the hourly price on the card
-before deploying. The plan below needs about 4 hours plus margin.
+before deploying. The plan needs about 2 h 06 min; hard deadline start + 2 h 45 min.
 
 **SSH over exposed TCP:** add your SSH public key under Settings -> SSH Public Keys before
 deploying, and keep TCP port 22 exposed in the template. After the pod starts, Connect -> "SSH over
@@ -59,14 +61,14 @@ That happened with the pod's own injected key, both from the environment and aft
 Before the pod is created, write down:
 
 1. **Start time** (when the pod shows Running).
-2. **Hard deadline** = start + the approved hours, for example start + 4.5 h for the plan below. The
-   user sets an alarm for 15 minutes before it.
+2. **Hard deadline** = start + **2 h 45 min** for the 2-GPU plan. The user sets an alarm for 15
+   minutes before it.
 3. **Checkpoints.** Results are copied to the Mac (Step 8 command) after setup, after validate,
-   after the pilot verdict, and about every 30 minutes during the matrix.
+   **after the pilot verdict, and every 20 minutes during the matrix**.
 4. **Stop rule.** When the work is done, or at the deadline minus 15 minutes (whichever comes
    first), copy the results one last time, then tell the user plainly: **"STOP THE POD NOW"**. A run
    that cannot finish by then is abandoned, not squeezed in. `scale_cuda.py run --resume` can
-   continue the matrix on a later start, because results live on `/workspace`.
+   continue the matrix on a later start (add `--mode 2gpu`), because results live on `/workspace`.
 5. If SSH stops answering, the user stops the pod from the console. Results already on `/workspace`
    are kept; copy them after a restart. A stopped pod restarts on the same machine, and its GPUs
    may be taken in the meantime.
@@ -93,7 +95,7 @@ df -h /workspace /
 mountpoint /workspace || df -P /workspace / | awk 'NR>1{print $1, $6}'  # /workspace must be its own volume
 ```
 
-Stop (and stop the pod) unless: 4 GPUs of the chosen model with >= 16 GB each, a CUDA 12 or 13
+Stop (and stop the pod) unless: 2 GPUs of the chosen model with >= 16 GB each, a CUDA 12 or 13
 toolkit present, vCPUs and RAM (container limits) at least the table's minimum, `/workspace` on
 its own volume (not the container disk) with >= 30 GB free.
 
@@ -115,7 +117,7 @@ scripts/setup_cuda_host.sh 2>&1 | tee /workspace/setup-console.log
 Setup prints the container's real CPU and RAM limits and installs Go and, if needed, CMake under
 `/workspace/llm-inference/.tools`. Everything the runs write stays under `/workspace/llm-inference`.
 
-## Step 7a: the pilot (2 of the 4 GPUs)
+## Step 7a: the pilot (both GPUs)
 
 ```sh
 tmux new -d -s pilot 'cd /workspace/llm-inference && source .tools/env.sh && python3 bench/scale_cuda.py pilot 2>&1 | tee /workspace/pilot-console.log'
@@ -128,15 +130,17 @@ failures, all runs ok with 0 failed requests (now 4 cells x 3 reps = 12 runs), o
 >= 1.7x 1-worker (median of the reps), each client process and the gateway < 70% of one core,
 within 60 minutes. Expected time: about 8 minutes of setup stages plus 12 runs x 2 min, about 32 min.
 
-## Step 7c: the full matrix (only after a pilot PASS and the user's OK)
+## Step 7c: the 2gpu matrix (only after a pilot PASS and the user's OK)
 
 ```sh
-tmux new -d -s full 'cd /workspace/llm-inference && source .tools/env.sh && python3 bench/scale_cuda.py all 2>&1 | tee /workspace/full-console.log'
+tmux new -d -s full 'cd /workspace/llm-inference && source .tools/env.sh && python3 bench/scale_cuda.py all --mode 2gpu 2>&1 | tee /workspace/full-console.log'
 ```
 
-It adopts the pilot's calibration (same pod, same GPU model) and counts the pilot's GPU-hours
-against the 16 GPU-hour guard. It stops before any run that would cross the guard. Copy results
-every ~30 minutes (Step 8).
+It adopts the pilot's calibration and its 12 runs, which are phase 1 (scaling); it checks the same
+hostname, GPU model, calibration flags, 60 s and trace size. It then runs phase 2 (load, 12 runs) and
+phase 3 (routing, 18 runs) in that order, and stops before any run that would cross the 16
+GPU-hour guard. Results: `artifacts/scale-cuda-2gpu/` (`summary.md`, `runs.jsonl`). Copy results
+every 20 minutes (Step 8).
 
 ## Step 7b (only on a 1-GPU pod): CUDA smoke test, not a pilot pass
 
@@ -191,6 +195,13 @@ ssh -p "$PORT" -i "$KEY" "$POD" 'cd /workspace && tar czf - --exclude="*/traces/
   | tar xzf - -C artifacts/runpod-$(date +%Y%m%d)
 ```
 
+During the matrix, repeat it every 20 minutes from a second Mac terminal (stop with Ctrl-C):
+
+```sh
+while sleep 1200; do ssh -p "$PORT" -i "$KEY" "$POD" 'cd /workspace && tar czf - --exclude="*/traces/*" *.log llm-inference/artifacts' \
+  | tar xzf - -C artifacts/runpod-$(date +%Y%m%d) && date "+copied %H:%M"; done
+```
+
 Check that the copied JSON files parse and the logs open. Then say **"STOP THE POD NOW"**; the user
 stops the pod from the console and confirms its status is Stopped. **Do not delete it** until the
 user says so. A stopped pod still bills its `/workspace` volume until deleted.
@@ -200,7 +211,28 @@ user says so. A stopped pod still bills its `/workspace` volume until deleted.
 Commit any script fixes on the branch. Rerun `python3 -m unittest discover -s tests/unit`, the
 integration tests and the Metal dry run (`python3 bench/scale_cuda.py pilot --dry-run`).
 
-## Time and cost: one 4-GPU pod, pilot then full matrix
+## Time and cost: one 2-GPU pod, pilot then 2gpu mode
+
+| Phase | Runs | Time | Elapsed |
+|---|---|---|---|
+| Connect, copy bundle, setup, model download | — | ~10 min | 0:10 |
+| Pilot: preflight, build, validate, calibrate | — | ~8 min | 0:18 |
+| Pilot runs (= phase 1, scaling) | 12 | 24 min | 0:42 |
+| Copy to the Mac, user's OK | — | ~5 min | 0:47 |
+| 2gpu: preflight, incremental build, validate | — | ~9 min | 0:56 |
+| Phase 2, load | 12 | 24 min | 1:20 |
+| Phase 3, routing | 18 | 36 min | 1:56 |
+| Final copy, margin | — | ~10 min | **≈ 2:06** |
+
+42 runs, 30 of them new after the pilot. Hard deadline: start + 2 h 45 min ("STOP THE POD NOW" at
+2:30 at the latest). Cost = card price × hours: at the 2026-12-23 RTX 4090 rate ($1.80/h for 2 GPUs),
+≈ $3.80 for 2.1 h and at most $4.95 at the hard deadline, plus the volume disk. If the pilot fails,
+stop after it: ≈ 45 min, ≈ $1.35. To fit 2 h, drop phase 3 at 4 per worker (the last 9 runs, −18 min).
+
+## Later: one 4-GPU pod, pilot then full matrix
+
+Console settings as above but **4x** GPUs, **>= 32 vCPUs and >= 64 GB RAM** (the full-run preflight
+checks 64 GB). Command: `scale_cuda.py all` (no `--mode`).
 
 From `scale_cuda.py estimate` with the new settings (per run: 50 s start/stop overhead + 60 s load +
 10 s drain = 2 min) and the 2026-12-23 pod timings (setup under 1 min, pilot stages before the runs about

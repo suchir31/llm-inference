@@ -63,5 +63,8 @@ scp -r ubuntu@HOST:llm-inference/artifacts/scale-cuda* artifacts/
 
 With the 2026-12-23 measurement settings: pilot ≈ 32 min on the 4-GPU host (12 runs of 2 min plus
 setup stages). Full run after it: 84 runs, 2.8 h + 0.15 h setup. Total ≈ 3.9 h including bundle
-setup and copies, ≈ 15.6 GPU-hours billed; the guard (pilot + full) counts ≈ 13.9 of 16. RunPod
-cost estimate: [GPU_PILOT_RUNBOOK_RUNPOD.md](GPU_PILOT_RUNBOOK_RUNPOD.md#time-and-cost-one-4-gpu-pod-pilot-then-full-matrix).
+setup and copies, ≈ 15.6 GPU-hours billed; the guard (pilot + full) counts ≈ 13.9 of 16. 
+
+**2-GPU session (planned 2026-12-23):** pilot, then `scale_cuda.py all --mode 2gpu` (42 runs; the
+pilot's 12 adopted), ≈ 2 h 06 min, hard deadline start + 2 h 45 min:
+[GPU_2GPU_PLAN.md](GPU_2GPU_PLAN.md), [GPU_PILOT_RUNBOOK_RUNPOD.md](GPU_PILOT_RUNBOOK_RUNPOD.md).

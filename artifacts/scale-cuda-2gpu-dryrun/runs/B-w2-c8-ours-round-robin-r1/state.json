@@ -1,0 +1,90 @@
+{
+ "processes": [
+  {
+   "name": "ours0",
+   "pid": 9887,
+   "args": [
+    "/Users/suchir/Documents/projects/llm-inference/build-metal/worker",
+    "--backend",
+    "llama",
+    "--model",
+    "/Users/suchir/Documents/projects/llm-inference/models/model.gguf",
+    "--fingerprint",
+    "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1",
+    "--port",
+    "9201",
+    "--slots",
+    "8",
+    "--context",
+    "2048",
+    "--budget",
+    "128",
+    "--chunk",
+    "32",
+    "--retained",
+    "4",
+    "--gpu-layers",
+    "99"
+   ],
+   "env": {
+    "CUDA_VISIBLE_DEVICES": "0"
+   }
+  },
+  {
+   "name": "ours1",
+   "pid": 9888,
+   "args": [
+    "/Users/suchir/Documents/projects/llm-inference/build-metal/worker",
+    "--backend",
+    "llama",
+    "--model",
+    "/Users/suchir/Documents/projects/llm-inference/models/model.gguf",
+    "--fingerprint",
+    "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1",
+    "--port",
+    "9202",
+    "--slots",
+    "8",
+    "--context",
+    "2048",
+    "--budget",
+    "128",
+    "--chunk",
+    "32",
+    "--retained",
+    "4",
+    "--gpu-layers",
+    "99"
+   ],
+   "env": {
+    "CUDA_VISIBLE_DEVICES": "1"
+   }
+  },
+  {
+   "name": "front",
+   "pid": 9892,
+   "args": [
+    "/Users/suchir/Documents/projects/llm-inference/build-metal/gateway",
+    "-listen",
+    "127.0.0.1:8180",
+    "-workers",
+    "http://127.0.0.1:9201,http://127.0.0.1:9202",
+    "-policy",
+    "round-robin",
+    "-fingerprint",
+    "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1",
+    "-serving-config",
+    "c32-b128-w0",
+    "-worker-slots",
+    "8",
+    "-tenant-limit",
+    "8",
+    "-prefill-rate",
+    "4.7806",
+    "-load-penalty",
+    "8.898"
+   ],
+   "env": {}
+  }
+ ]
+}

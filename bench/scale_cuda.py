@@ -48,6 +48,17 @@ PILOT (python3 bench/scale_cuda.py pilot [--dry-run]); rule fixed 2026-12-22 bef
   60 s is not ok. The pilot's calibration is the one-time routing calibration:
   the full run adopts it (same GPU model required; otherwise it stops).
 
+2GPU MODE (--mode 2gpu; added 2026-12-23 when the GPU session was cut to 2 GPUs; nothing else changed):
+  keeps every matrix run that is valid with 1 or 2 workers (one worker per GPU, never two on one
+  GPU) and drops the rest: Case B at 4 workers and all of Case A (defined only at 4 workers).
+  42 of the 84 runs, ordered so the most important finish first, each phase repetition-major:
+    1 scaling   B, 1 and 2 workers, 8 per worker, ours least-loaded + llama-server (= the pilot's 12 runs)
+    2 load      B, 1 and 2 workers, 4 per worker, ours least-loaded + llama-server (12 runs)
+    3 routing   B, 2 workers, 8 then 4 per worker, ours round-robin, prefix-only, prefix-load (18 runs)
+  Phase 1 is adopted from a PASSED pilot on the same host (same hostname, GPU model, calibration flags,
+  duration and trace size); otherwise it runs. Not tested on GPU in this mode: 4-worker scaling,
+  routing at 4 workers (hotspots), Case A.
+
 ttft-aware routing is experimental and not part of this matrix.
 """
 import argparse, hashlib, json, os, pathlib, shutil, socket, statistics, subprocess, sys, time, urllib.request
@@ -94,8 +105,9 @@ SETUP_H_AFTER_PILOT = 0.15  # same host after the pilot: incremental builds, val
 class Cfg:
     def __init__(self, a):
         self.dry = a.dry_run; self.pilot = a.stage == 'pilot'
-        self.out = ROOT/('artifacts/scale-cuda' + ('-pilot' if self.pilot else '') + ('-dryrun' if self.dry else ''))
-        self.gpus = 2 if self.pilot else GPUS
+        self.two = getattr(a, 'mode', 'full') == '2gpu' and not self.pilot
+        self.out = ROOT/('artifacts/scale-cuda' + ('-pilot' if self.pilot else '-2gpu' if self.two else '') + ('-dryrun' if self.dry else ''))
+        self.gpus = 2 if self.pilot or self.two else GPUS
         self.build = ROOT/('build-metal' if self.dry else 'build-cuda')
         self.upstream = ROOT/('build-baseline-metal' if self.dry else 'build-baseline-cuda')
         self.model = ROOT/('models/model.gguf' if self.dry else MODEL['path'])
@@ -112,6 +124,9 @@ class Cfg:
             self.cases = {'B': dict(CASES['B'], workers=[1, 2], per_worker=[8], policies=['least-loaded'])}
             self.reps = a.reps
             self.budget = self.gpus * PILOT_MAX_H
+        if self.two:  # Case B at 1 and 2 workers only; dry run keeps 3 reps so pilot adoption is exercised
+            self.cases = {'B': dict(CASES['B'], workers=[1, 2])}
+            self.reps = a.reps
         self.gateway_port, self.worker_port, self.up_port, self.dispatch_port = (8180, 9201, 9301, 8190)
         self.pause_s = 2 if self.dry else 10
 
@@ -125,8 +140,29 @@ def systems(case, w):
     return ours + ([('upstream', 'least-loaded')] if case['upstream'] else [])
 
 
+TWO_GPU_PHASES = [  # (phase, [(workers, per_worker)], ours policies, llama-server too)
+    ('scaling', [(1, 8), (2, 8)], ['least-loaded'], True),
+    ('load', [(1, 4), (2, 4)], ['least-loaded'], True),
+    ('routing', [(2, 8), (2, 4)], ['round-robin', 'prefix-only', 'prefix-load'], False),
+]
+
+
+def cells_2gpu(c):
+    """2gpu mode: phases in priority order; within a phase repetition-major, system order rotated per rep."""
+    out = []
+    for phase, wl, pols, up in TWO_GPU_PHASES:
+        for rep in range(c.reps):
+            for w, pw in wl:
+                group = [('ours', p) for p in pols] + ([('upstream', 'least-loaded')] if up else [])
+                k = rep % len(group); order = group[k:] + group[:k]
+                out += [dict(case='B', workers=w, per_worker=pw, concurrency=w*pw, system=s, policy=p, rep=rep, phase=phase)
+                        for s, p in order]
+    return out
+
+
 def cells(c):
     """Repetition-major: every cell of rep 0 (both cases), then rep 1, ... so a budget stop leaves whole reps."""
+    if c.two: return cells_2gpu(c)
     out = []
     for rep in range(c.reps):
         for cname, case in c.cases.items():
@@ -164,9 +200,39 @@ def client_processes(concurrency):
     return -(-concurrency // CLIENT_SLOTS_PER_PROCESS)
 
 
+def pilot_runs_adoptable(c, routing_flags=None):
+    """2gpu mode: ok pilot runs that are identical to phase-1 cells, from a PASSED pilot on this host
+    (dry run: the dry pilot, whose verdict is 'not applicable'). Same name (case, workers, concurrency,
+    system, policy, rep), routing flags, duration and trace size. {name: record}."""
+    if not c.two: return {}
+    d = ROOT/('artifacts/scale-cuda-pilot' + ('-dryrun' if c.dry else ''))
+    try:
+        v = json.loads((d/'pilot_verdict.json').read_text()); pre = json.loads((d/'preflight.json').read_text())
+        rs = [json.loads(l) for l in (d/'runs.jsonl').read_text().splitlines() if l.strip()]
+    except (OSError, ValueError): return {}
+    if not (v.get('verdict') == 'PASS' or (c.dry and v.get('verdict', '').startswith('NOT APPLICABLE'))): return {}
+    if pre.get('hostname') != socket.gethostname(): return {}
+    if not c.dry and (c.out/'preflight.json').exists():
+        if json.loads((c.out/'preflight.json').read_text()).get('gpu0_name') != pre.get('gpu0_name'): return {}
+    want = {name(x): x for x in cells(c) if x['phase'] == 'scaling'}
+    out = {}
+    for r in rs:
+        x = want.get(r.get('name'))
+        if (x and r.get('status') == 'ok' and r.get('duration_s') == c.duration and r.get('trace_requests') == trace_rows(c, x)
+                and (routing_flags is None or r.get('routing_flags') == routing_flags)):
+            out[r['name']] = dict(r, adopted_from=str(d/'runs'/r['name']), phase='scaling')
+    return out
+
+
 def estimate(c):
     used = pilot_gpu_hours_here(c); setup = SETUP_H_AFTER_PILOT if used else SETUP_H
-    xs = cells(c); run_h = sum(run_seconds(c, x) for x in xs) / 3600; wall_h = run_h + setup
+    adopt = pilot_runs_adoptable(c)
+    xs = [x for x in cells(c) if name(x) not in adopt]; run_h = sum(run_seconds(c, x) for x in xs) / 3600; wall_h = run_h + setup
+    if c.two:
+        for ph, *_ in TWO_GPU_PHASES:
+            n = sum(x['phase'] == ph for x in cells(c)); m = sum(x['phase'] == ph for x in xs)
+            print(f'phase {ph}: {n} runs, {m} to run ({n-m} adopted from the pilot), {m*run_seconds(c, {})/60:.0f} min')
+        print(f'2gpu mode: {len(cells(c))} runs kept, 42 of the full 84 dropped (B at 4 workers, Case A): not tested on GPU')
     for cname in c.cases:
         n = sum(x['case'] == cname for x in xs); h = sum(run_seconds(c, x) for x in xs if x['case'] == cname) / 3600
         print(f'case {cname}: {n} runs, {h:.2f} h')
@@ -234,7 +300,7 @@ def preflight(c):
         cpus, ram = host_limits(); rep['host_ram_bytes'] = ram; rep['host_cpus'] = cpus  # container limits if any
         # Machine spec: >= 64 GB system RAM (llama-server may hold 8 GiB of prompt cache per server, 32 GiB for four);
         # the 2-GPU pilot needs >= 32 GB (2 x 8 GiB + headroom).
-        need = 32e9 if c.pilot else 64e9
+        need = 32e9 if c.pilot or c.two else 64e9  # 2gpu: two llama-servers, as in the pilot
         if ram < need: sys.exit(f'host RAM {ram/1e9:.1f} GB < {need/1e9:.0f} GB required (llama-server prompt caches)')
         rep['gpu0_name'] = g[0].split(',')[1].strip() if ',' in g[0] else g[0]
         for tool in ('cmake', 'nvcc', 'go', 'curl'):
@@ -440,7 +506,12 @@ def run(c, resume):
     pilot_used = pilot_gpu_hours_here(c)
     log = c.out/'runs.jsonl'
     done = {json.loads(l)['name'] for l in log.read_text().splitlines() if '"ok"' in l} if resume and log.exists() else set()
+    adopt = pilot_runs_adoptable(c, routing_flags)
+    if c.two: print(f'2gpu: {len(adopt)} scaling runs adopted from the pilot, {len(cells(c))-len(adopt)} to run')
     with log.open('a') as L:
+        for n, r in adopt.items():
+            if n not in done: L.write(json.dumps(r)+'\n'); done.add(n); print(n, 'adopted from the pilot')
+        L.flush()
         for x in cells(c):
             n = name(x)
             if n in done: continue
@@ -583,6 +654,7 @@ if __name__ == '__main__':
     p.add_argument('--cases', default='AB', help='subset of cases, e.g. B')
     p.add_argument('--budget-gpu-hours', type=float, default=16.0)
     p.add_argument('--resume', action='store_true')
+    p.add_argument('--mode', choices=['full', '2gpu'], default='full', help='2gpu: only runs valid with 1 or 2 workers (see 2GPU MODE)')
     a = p.parse_args(); c = Cfg(a)
     stages = (['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize'] if a.stage == 'all' else
               ['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize', 'pilot_verdict'] if a.stage == 'pilot'

@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "config": {
+    "url": "http://127.0.0.1:8180",
+    "model": "cluster-model",
+    "requests": 600,
+    "concurrency": 8,
+    "rate": 0,
+    "seed": 42,
+    "workload": "shared",
+    "max_tokens": 16,
+    "timeout_ms": 120000,
+    "warmup": 0,
+    "output": "/Users/suchir/Documents/projects/llm-inference/artifacts/scale-cuda-2gpu-dryrun/runs/B-w2-c8-ours-least-loaded-r2/run",
+    "policy": "ours-least-loaded",
+    "backend": "worker-cuda",
+    "llama_server": false,
+    "ttft_target_ms": 1000,
+    "tpot_target_ms": 100,
+    "trace": "/Users/suchir/Documents/projects/llm-inference/artifacts/scale-cuda-2gpu-dryrun/traces/B-w2-r2.jsonl",
+    "arrival": "fixed",
+    "host_gate": false,
+    "host_workers": 1,
+    "state": "artifacts/scale-cuda-2gpu-dryrun/runs/B-w2-c8-ours-least-loaded-r2/state.json",
+    "processes": 2,
+    "duration_s": 10.0,
+    "cpu_pid": [
+      "front=7753"
+    ]
+  },
+  "git_commit": "25f1e0c8bcae6faf6e788981db0846f53e6d5ae4",
+  "source_tree_sha256": "dbb08ce8f874f184ff59741babca74a95b7c4f2d62be4c9a8f0870da8a897e7c",
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu": "Apple M5",
+  "memory_bytes": "17179869184",
+  "python": "3.9.6",
+  "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)\nTarget: arm64-apple-darwin25.5.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin",
+  "power_state": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=26411107)\t80%; AC attached; not charging present: true",
+  "dependencies": {
+    "llama_cpp": {
+      "repository": "https://github.com/ggml-org/llama.cpp.git",
+      "commit": "e1c548b6be9366e4186d13419877fcdf4cf3e9aa"
+    },
+    "httplib": {
+      "version": "0.18.3",
+      "sha256": "a0a0c13dc086663863dbe6730a19716f7d3744904b6205496e8301750814dbd5"
+    },
+    "json": {
+      "version": "3.11.3",
+      "sha256": "9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6"
+    },
+    "go": "1.24.1",
+    "model": {
+      "name": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "repository": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "revision": "f0a2b81d63eb57be0e90e82e327e03a7fc66a7dc",
+      "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/f0a2b81d63eb57be0e90e82e327e03a7fc66a7dc/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "fingerprint": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1"
+    }
+  },
+  "cluster": {
+    "processes": [
+      {
+        "name": "ours0",
+        "pid": 7751,
+        "args": [
+          "/Users/suchir/Documents/projects/llm-inference/build-metal/worker",
+          "--backend",
+          "llama",
+          "--model",
+          "/Users/suchir/Documents/projects/llm-inference/models/model.gguf",
+          "--fingerprint",
+          "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1",
+          "--port",
+          "9201",
+          "--slots",
+          "8",
+          "--context",
+          "2048",
+          "--budget",
+          "128",
+          "--chunk",
+          "32",
+          "--retained",
+          "4",
+          "--gpu-layers",
+          "99"
+        ],
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0"
+        }
+      },
+      {
+        "name": "ours1",
+        "pid": 7752,
+        "args": [
+          "/Users/suchir/Documents/projects/llm-inference/build-metal/worker",
+          "--backend",
+          "llama",
+          "--model",
+          "/Users/suchir/Documents/projects/llm-inference/models/model.gguf",
+          "--fingerprint",
+          "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1",
+          "--port",
+          "9202",
+          "--slots",
+          "8",
+          "--context",
+          "2048",
+          "--budget",
+          "128",
+          "--chunk",
+          "32",
+          "--retained",
+          "4",
+          "--gpu-layers",
+          "99"
+        ],
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "1"
+        }
+      },
+      {
+        "name": "front",
+        "pid": 7753,
+        "args": [
+          "/Users/suchir/Documents/projects/llm-inference/build-metal/gateway",
+          "-listen",
+          "127.0.0.1:8180",
+          "-workers",
+          "http://127.0.0.1:9201,http://127.0.0.1:9202",
+          "-policy",
+          "least-loaded",
+          "-fingerprint",
+          "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1",
+          "-serving-config",
+          "c32-b128-w0",
+          "-worker-slots",
+          "8",
+          "-tenant-limit",
+          "8",
+          "-prefill-rate",
+          "4.7806",
+          "-load-penalty",
+          "8.898"
+        ],
+        "env": {}
+      }
+    ]
+  },
+  "thermal_state": "not measured",
+  "build_flags": "-- Cache values\nCMAKE_ADDR2LINE:FILEPATH=CMAKE_ADDR2LINE-NOTFOUND\nCMAKE_AR:FILEPATH=/usr/bin/ar\nCMAKE_BUILD_TYPE:STRING=Release\nCMAKE_COLOR_MAKEFILE:BOOL=ON\nCMAKE_CXX_COMPILER:FILEPATH=/usr/bin/c++\nCMAKE_CXX_FLAGS:STRING=\nCMAKE_CXX_FLAGS_DEBUG:STRING=-g\nCMAKE_CXX_FLAGS_MINSIZEREL:STRING=-Os -DNDEBUG\nCMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG\nCMAKE_CXX_FLAGS_RELWITHDEBINFO:STRING=-O2 -g -DNDEBUG\nCMAKE_C_COMPILER:FILEPATH=/usr/bin/cc\nCMAKE_C_FLAGS:STRING=\nCMAKE_C_FLAGS_DEBUG:STRING=-g\nCMAKE_C_FLAGS_MINSIZEREL:STRING=-Os -DNDEBUG\nCMAKE_C_FLAGS_RELEASE:STRING=-O3 -DNDEBUG\nCMAKE_C_FLAGS_RELWITHDEBINFO:STRING=-O2 -g -DNDEBUG\nCMAKE_DLLTOOL:FILEPATH=CMAKE_DLLTOOL-NOTFOUND\nCMAKE_EXE_LINKER_FLAGS:STRING=\nCMAKE_EXE_LINKER_FLAGS_DEBUG:STRING=\nCMAKE_EXE_LINKER_FLAGS_MINSIZEREL:STRING=\nCMAKE_EXE_LINKER_FLAGS_RELEASE:STRING=\nCMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO:STRING=\nCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=\nCMAKE_INSTALL_NAME_TOOL:FILEPATH=/usr/bin/install_name_tool\nCMAKE_INSTALL_PREFIX:PATH=/usr/local\nCMAKE_LINKER:FILEPATH=/usr/bin/ld\nCMAKE_MAKE_PROGRAM:FILEPATH=/usr/bin/make\nCMAKE_MODULE_LINKER_FLAGS:STRING=\nCMAKE_MODULE_LINKER_FLAGS_DEBUG:STRING=\nCMAKE_MODULE_LINKER_FLAGS_MINSIZEREL:STRING=\nCMAKE_MODULE_LINKER_FLAGS_RELEASE:STRING=\nCMAKE_MODULE_LINKER_FLAGS_RELWITHDEBINFO:STRING=\nCMAKE_NM:FILEPATH=/usr/bin/nm\nCMAKE_OBJCOPY:FILEPATH=CMAKE_OBJCOPY-NOTFOUND\nCMAKE_OBJDUMP:FILEPATH=/usr/bin/objdump\nCMAKE_OSX_ARCHITECTURES:STRING=\nCMAKE_OSX_DEPLOYMENT_TARGET:STRING=\nCMAKE_OSX_SYSROOT:STRING=\nCMAKE_RANLIB:FILEPATH=/usr/bin/ranlib\nCMAKE_READELF:FILEPATH=CMAKE_READELF-NOTFOUND\nCMAKE_SHARED_LINKER_FLAGS:STRING=\nCMAKE_SHARED_LINKER_FLAGS_DEBUG:STRING=\nCMAKE_SHARED_LINKER_FLAGS_MINSIZEREL:STRING=\nCMAKE_SHARED_LINKER_FLAGS_RELEASE:STRING=\nCMAKE_SHARED_LINKER_FLAGS_RELWITHDEBINFO:STRING=\nCMAKE_SKIP_INSTALL_RPATH:BOOL=NO\nCMAKE_SKIP_RPATH:BOOL=NO\nCMAKE_STATIC_LINKER_FLAGS:STRING=\nCMAKE_STATIC_LINKER_FLAGS_DEBUG:STRING=\nCMAKE_STATIC_LINKER_FLAGS_MINSIZEREL:STRING=\nCMAKE_STATIC_LINKER_FLAGS_RELEASE:STRING=\nCMAKE_STATIC_LINKER_FLAGS_RELWITHDEBINFO:STRING=\nCMAKE_STRIP:FILEPATH=/usr/bin/strip\nCMAKE_TAPI:FILEPATH=/Library/Developer/CommandLineTools/usr/bin/tapi\nCMAKE_VERBOSE_MAKEFILE:BOOL=FALSE\nSANITIZE:BOOL=OFF\nTSAN:BOOL=OFF\nWITH_LLAMA:BOOL=OFF",
+  "warmup": "sequential 0 requests; included in cache state, excluded from timing",
+  "created_unix": 1798050258.485049
+}

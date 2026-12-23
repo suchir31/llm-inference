@@ -7,7 +7,7 @@ import scale_cuda as sc  # noqa: E402
 
 
 def cfg(**kw):
-    a = dict(stage='pilot', dry_run=False, reps=3, requests=0, duration_s=0, cases='AB', budget_gpu_hours=16.0)
+    a = dict(stage='pilot', dry_run=False, reps=3, requests=0, duration_s=0, cases='AB', budget_gpu_hours=16.0, mode='full')
     a.update(kw); return sc.Cfg(argparse.Namespace(**a))
 
 
@@ -90,3 +90,51 @@ class Verdict(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TwoGpu(unittest.TestCase):
+    def key(self, x): return (x['case'], x['workers'], x['per_worker'], x['system'], x['policy'], x['rep'])
+
+    def test_keeps_exactly_the_runs_valid_with_1_or_2_workers(self):
+        full = sc.cells(cfg(stage='all')); two = sc.cells(cfg(stage='all', mode='2gpu'))
+        self.assertEqual(len(full), 84); self.assertEqual(len(two), 42)
+        self.assertEqual({self.key(x) for x in two}, {self.key(x) for x in full if x['workers'] <= 2})
+        self.assertEqual(len({sc.name(x) for x in two}), 42)
+        self.assertEqual(max(x['workers'] for x in two), 2)
+        self.assertEqual(cfg(stage='all', mode='2gpu').gpus, 2)
+
+    def test_settings_unchanged(self):
+        c = cfg(stage='all', mode='2gpu')
+        self.assertEqual((c.duration, c.reps), (60, 3))
+        self.assertEqual({x['concurrency'] for x in sc.cells(c)}, {4, 8, 16})
+
+    def test_order_scaling_then_load_then_routing(self):
+        ph = [x['phase'] for x in sc.cells(cfg(stage='all', mode='2gpu'))]
+        self.assertEqual(ph, ['scaling']*12 + ['load']*12 + ['routing']*18)
+
+    def test_scaling_phase_equals_the_pilot_runs(self):
+        pilot = {sc.name(x) for x in sc.cells(cfg(stage='pilot'))}
+        scaling = {sc.name(x) for x in sc.cells(cfg(stage='all', mode='2gpu')) if x['phase'] == 'scaling'}
+        self.assertEqual(pilot, scaling)
+
+    def test_pilot_adoption_rules(self):
+        import json, socket, tempfile
+        c = cfg(stage='all', mode='2gpu'); flags = ['-prefill-rate', '14.1960', '-load-penalty', '11.510']
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t); old = sc.ROOT; sc.ROOT = root; c.out = root/'out'
+            try:
+                d = root/'artifacts/scale-cuda-pilot'; d.mkdir(parents=True)
+                def write(verdict='PASS', host=socket.gethostname(), dur=60, fl=flags):
+                    (d/'pilot_verdict.json').write_text(json.dumps(dict(verdict=verdict)))
+                    (d/'preflight.json').write_text(json.dumps(dict(hostname=host, gpu0_name='G')))
+                    (d/'runs.jsonl').write_text(''.join(json.dumps(dict(name=sc.name(x), status='ok', duration_s=dur, routing_flags=fl,
+                                                                     trace_requests=sc.trace_rows(c, x)))+'\n'
+                                                        for x in sc.cells(cfg(stage='pilot'))))
+                write(); self.assertEqual(len(sc.pilot_runs_adoptable(c, flags)), 12)
+                write(verdict='FAIL'); self.assertEqual(sc.pilot_runs_adoptable(c, flags), {})
+                write(host='other'); self.assertEqual(sc.pilot_runs_adoptable(c, flags), {})
+                write(dur=10); self.assertEqual(sc.pilot_runs_adoptable(c, flags), {})
+                write(fl=['-prefill-rate', '2']); self.assertEqual(sc.pilot_runs_adoptable(c, flags), {})
+                write(); self.assertEqual(sc.pilot_runs_adoptable(cfg(stage='all'), flags), {})  # full mode never adopts
+            finally:
+                sc.ROOT = old

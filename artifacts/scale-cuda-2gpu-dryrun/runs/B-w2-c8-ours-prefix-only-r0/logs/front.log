@@ -1,0 +1,2 @@
+2026/12/23 13:25:32 admission limits: max-active 16, max-queue 16, tenant-limit 8 (workers 2 x slots 8)
+2026/12/23 13:25:32 gateway listen=127.0.0.1:8180 policy=prefix-only
