@@ -1,0 +1,89 @@
+c8aae3c
+go version go1.24.1 darwin/arm64
+?   	llmcluster/gateway/cmd/gateway	[no test files]
+=== RUN   TestSlotLimitsDefaultsAndValidation
+--- PASS: TestSlotLimitsDefaultsAndValidation (0.00s)
+=== RUN   TestConfiguredLimitsEnforced
+--- PASS: TestConfiguredLimitsEnforced (0.05s)
+=== RUN   TestConcurrentStreamsReachWorkers
+=== RUN   TestConcurrentStreamsReachWorkers/slot-limits
+=== RUN   TestConcurrentStreamsReachWorkers/legacy
+--- PASS: TestConcurrentStreamsReachWorkers (0.25s)
+    --- PASS: TestConcurrentStreamsReachWorkers/slot-limits (0.13s)
+    --- PASS: TestConcurrentStreamsReachWorkers/legacy (0.12s)
+=== RUN   TestValidation
+--- PASS: TestValidation (0.00s)
+=== RUN   TestNonStreamingUsageUnicode
+--- PASS: TestNonStreamingUsageUnicode (0.00s)
+=== RUN   TestSSEFramingFinish
+--- PASS: TestSSEFramingFinish (0.00s)
+=== RUN   TestRetryBeforeOutput
+--- PASS: TestRetryBeforeOutput (0.00s)
+=== RUN   TestNoRetryAfterOutput
+--- PASS: TestNoRetryAfterOutput (0.00s)
+=== RUN   TestContextLimit
+--- PASS: TestContextLimit (0.00s)
+=== RUN   TestAllDown
+--- PASS: TestAllDown (0.00s)
+=== RUN   TestAdmissionBounds
+--- PASS: TestAdmissionBounds (0.00s)
+=== RUN   TestDeadlineAndClientCancellation
+--- PASS: TestDeadlineAndClientCancellation (0.02s)
+=== RUN   TestHealthModelsMetrics
+--- PASS: TestHealthModelsMetrics (0.00s)
+=== RUN   TestOversizedBody
+--- PASS: TestOversizedBody (0.00s)
+=== RUN   TestTTFTRetryBeforeOutputCleansUp
+--- PASS: TestTTFTRetryBeforeOutputCleansUp (0.01s)
+=== RUN   TestTTFTNoRetryAfterOutputCleansUp
+--- PASS: TestTTFTNoRetryAfterOutputCleansUp (0.00s)
+=== RUN   TestTTFTStaleGenerationHeaderFencedAndCleansUp
+--- PASS: TestTTFTStaleGenerationHeaderFencedAndCleansUp (0.00s)
+=== RUN   TestTTFTSuccessObservesAndCleansUp
+--- PASS: TestTTFTSuccessObservesAndCleansUp (0.01s)
+PASS
+ok  	llmcluster/gateway/internal/api	1.654s
+=== RUN   TestParseWorkers
+--- PASS: TestParseWorkers (0.00s)
+=== RUN   TestSetWorkersKeepsStateAndDropsRemoved
+--- PASS: TestSetWorkersKeepsStateAndDropsRemoved (0.00s)
+=== RUN   TestReAddedWorkerIsFencedUntilProbed
+--- PASS: TestReAddedWorkerIsFencedUntilProbed (0.00s)
+=== RUN   TestWatchAppliesFileAndKeepsLastGoodSet
+--- PASS: TestWatchAppliesFileAndKeepsLastGoodSet (0.02s)
+=== RUN   TestRoundRobin
+--- PASS: TestRoundRobin (0.00s)
+=== RUN   TestPrefixAndLoad
+--- PASS: TestPrefixAndLoad (0.00s)
+=== RUN   TestLeastLoaded
+--- PASS: TestLeastLoaded (0.00s)
+=== RUN   TestStaleHints
+--- PASS: TestStaleHints (0.00s)
+=== RUN   TestGenerationInvalidates
+--- PASS: TestGenerationInvalidates (0.00s)
+=== RUN   TestUnavailableAndHealthThreshold
+--- PASS: TestUnavailableAndHealthThreshold (0.00s)
+=== RUN   TestNamespaceAndChainedHash
+--- PASS: TestNamespaceAndChainedHash (0.00s)
+=== RUN   TestExclusionAndDraining
+--- PASS: TestExclusionAndDraining (0.00s)
+=== RUN   TestServingConfigMismatchIneligible
+--- PASS: TestServingConfigMismatchIneligible (0.00s)
+=== RUN   TestTTFTPrefersIdleAndCachedWorkers
+--- PASS: TestTTFTPrefersIdleAndCachedWorkers (0.00s)
+=== RUN   TestReservationsSteerAndReleaseOnce
+--- PASS: TestReservationsSteerAndReleaseOnce (0.00s)
+=== RUN   TestObserveLearnsAfterMinSamplesAndClamps
+--- PASS: TestObserveLearnsAfterMinSamplesAndClamps (0.00s)
+=== RUN   TestStaleGenerationDiscardedAndReset
+--- PASS: TestStaleGenerationDiscardedAndReset (0.00s)
+=== RUN   TestFallbackWhenHintsStale
+--- PASS: TestFallbackWhenHintsStale (0.00s)
+=== RUN   TestConcurrentChooseFinishNoLeaks
+--- PASS: TestConcurrentChooseFinishNoLeaks (0.00s)
+=== RUN   TestUnknownPolicyStillRejected
+--- PASS: TestUnknownPolicyStillRejected (0.00s)
+=== RUN   TestMarginDoesNotFeedBackIntoError
+--- PASS: TestMarginDoesNotFeedBackIntoError (0.00s)
+PASS
+ok  	llmcluster/gateway/internal/routing	1.456s

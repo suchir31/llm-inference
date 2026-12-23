@@ -103,8 +103,9 @@ stay in denominators; TTFT is over successes).
 > client send and finish times). Besides the per-tenant limit, the gateway's then
 > hard-coded limit of 24 concurrently active requests held at most 24 streaming. Treat
 > this cell as a measurement of the old admission limits, not of serving capacity.
-> Fixed on branch `fix/gateway-limits-pacing` (`-max-active`, default workers × slots;
-> `-tenant-limit`; `-max-queue`); not re-measured. At 1 req/s open loop the two tie;
+> Fixed on branch `fix/gateway-limits-pacing`, merged into main 2026-12-22 (`2c869cb`)
+> (`-max-active`, default workers × slots; `-tenant-limit`; `-max-queue`); this cell was not
+> re-measured. At 1 req/s open loop the two tie;
 upstream's TTFT there is ~3x its closed-loop concurrency-1 value, plausibly GPU
 power-state ramp-down between sparse requests. Not investigated; labeled observation.
 

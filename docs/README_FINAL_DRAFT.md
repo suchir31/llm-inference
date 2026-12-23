@@ -117,7 +117,11 @@ bootstrap CI for TTFT. Source: `artifacts/phase2-p1-fix/summary.md`.
   (median of 3; 91.4/91.2/91.3%), client and gateway under 25% CPU.
 - Fault tests: 6/6 real-worker scenarios pass (kill before dispatch, kill mid-stream, restart
   with new generation, membership remove/re-add, invalid membership file).
-- Overnight soak on the merged build: «SOAK: PASS/FAIL, hours, requests, failures, TTFT drift».
+- Overnight soak on the merged build: **PASS**. 7 hours (23:01:59 to 06:02:29), 3 Metal workers,
+  64,200 requests in 214 windows, 0 failures; memory growth below 0 for workers and gateway
+  (limit 10%); TTFT p50 drift at most +5.5% (limit 25%). Caveat: the 16 GB host was under memory
+  pressure ("warning" in 191 of 214 windows, swap peak 17.4 GB, mostly other applications).
+  Network partitions, repeated failure sweeps and multi-host were not run.
 
 ## Limitations
 
@@ -130,6 +134,11 @@ bootstrap CI for TTFT. Source: `artifacts/phase2-p1-fix/summary.md`.
 - **The M1 strict numerical test fails:** 1-token vs 32-token prefill on CPU differs by
   0.882731 in max absolute logit (threshold 1e-3). It reproduces in upstream llama.cpp alone;
   the test stays strict and runs in the suite. See [the investigation](docs/NUMERICAL_INVESTIGATION.md).
+  On CPU the cause is batch-size-dependent kernels: the i8mm two-row quantized matmul alone
+  is sufficient to reproduce a failure, and a diagnostic build with all such kernels off
+  matches 1 vs 32 exactly but still fails 1 vs 128 (1.0876) through tiled flash attention.
+  One fixture, model and machine; the Metal cause is untested. M1 stays FAIL for the default
+  CPU build and for Metal.
 - **Retained prompts stay at 4:** 8 was not accepted (margin change above the Metal limit in 3
   scenarios; cause not established).
 - **Prefix-aware routing concentrates load** on workers holding popular prefixes; the router's

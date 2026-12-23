@@ -6,8 +6,10 @@ This file preserves the original plan and historical session disposition below.
 For completed work and current gates, see
 [Implementation status](docs/IMPLEMENTATION_STATUS.md). Conditional P1 was approved
 and its reduced campaign completed; the older awaiting-approval and not-started
-statements below describe earlier sessions. P6 overnight soak is in progress;
-P7 final reporting and CUDA/multi-host measurements remain outstanding. M1 still
+statements below describe earlier sessions. The P6 overnight soak passed
+(2026-12-22 23:01:59 to 2026-12-23 06:02:29, 64,200 requests, 0 failures;
+host memory pressure "warning" in 191 of 214 windows, swap peak 17.4 GB);
+multi-host was not executed. P7 final reporting and CUDA/multi-host measurements remain outstanding. M1 still
 fails; no release acceptance is implied.
 
 ## Scope and gates
