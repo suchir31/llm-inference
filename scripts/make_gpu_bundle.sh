@@ -24,6 +24,16 @@ sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 } > "$R/MANIFEST"
 mkdir -p dist
 OUT="dist/llm-inference-gpu-$SHORT.tar.gz"
-COPYFILE_DISABLE=1 tar -czf "$OUT" -C "$STAGE" llm-inference
+# No macOS metadata: COPYFILE_DISABLE stops ._ AppleDouble files; --no-xattrs/--no-mac-metadata (bsdtar)
+# stop LIBARCHIVE.xattr.* pax headers (com.apple.provenance), which GNU tar on the host warns about.
+COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$OUT" -C "$STAGE" llm-inference
+# Check the archive headers themselves (a text grep would match this script, which is in the bundle).
+if ! python3 - "$OUT" <<'PY'
+import sys, tarfile
+bad = [m.name for m in tarfile.open(sys.argv[1]) if any('xattr' in k for k in m.pax_headers) or '/._' in m.name]
+print(f'bundle metadata check: {len(bad)} entries with xattr headers or ._ files', *bad[:5], sep='\n  ')
+sys.exit(1 if bad else 0)
+PY
+then rm -f "$OUT"; exit 1; fi
 echo "bundle: $OUT ($(du -h "$OUT" | cut -f1)), sha256 $(sha "$OUT")"
 echo "copy:   scp $OUT <host>:  then on the host: tar xzf $(basename "$OUT") && cd llm-inference && scripts/setup_cuda_host.sh pilot"

@@ -36,12 +36,21 @@ Stages, in order (each refuses to start if the previous one has not passed):
 PILOT (python3 bench/scale_cuda.py pilot [--dry-run]); rule fixed 2026-12-22 before any pilot:
   PASS = 0 integration failures in validate and 0 failed requests; ours 2-worker tok/s >= 1.7 x
   1-worker tok/s; client and gateway each average < 70% of one core in every run; pilot done
-  within 60 minutes of preflight. The pilot's calibration is the one-time routing calibration:
+  within 60 minutes of preflight.
+  Measurement (approved 2026-12-23, after the RTX 4090 pilot FAILED on client CPU; pass rules and
+  thresholds unchanged): every run is a closed loop held for DURATION_S = 60 s of steady load
+  (issuing stops at 60 s, in-flight requests then finish), 3 repetitions, identical settings for
+  ours and llama-server. The client is bench/run.py with ceil(concurrency / 4) processes sharing one
+  request counter (same order, prompts and seeds as the single-process client). CPU is measured over
+  the load period only (/proc/<pid>/stat on Linux): the 70% limit applies to EACH client process
+  (and the coordinating parent); the total is reported. Gateway/dispatcher CPU: same window, same
+  source. Scaling uses the median tok/s over the 3 repetitions. A run whose trace runs out before
+  60 s is not ok. The pilot's calibration is the one-time routing calibration:
   the full run adopts it (same GPU model required; otherwise it stops).
 
 ttft-aware routing is experimental and not part of this matrix.
 """
-import argparse, hashlib, json, os, pathlib, resource, shutil, socket, statistics, subprocess, sys, time, urllib.request
+import argparse, hashlib, json, os, pathlib, shutil, socket, statistics, subprocess, sys, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'bench'))
@@ -71,6 +80,13 @@ CASES = {
 }
 PILOT_SCALING_MIN, PILOT_CPU_MAX_PCT, PILOT_MAX_H = 1.7, 70.0, 1.0
 RUN_OVERHEAD_S = 50   # start workers + load model + warm-up + stop + 10 s pause (assumed)
+DURATION_S = 60       # steady closed-loop load per run (dry run: DRY_DURATION_S, functional only)
+DRY_DURATION_S = 10
+DRAIN_S = 10          # in-flight requests finishing after issuing stops (assumed; ~1 s seen on the RTX 4090)
+CLIENT_SLOTS_PER_PROCESS = 4  # run.py --processes = ceil(concurrency / 4)
+# Trace rows per run = workers x this x duration: above any rate seen (RTX 4090, 1.7B, Case B: 16 req/s
+# per worker), so the trace does not run out; a run that does run out is not ok.
+TRACE_REQ_S_PER_WORKER = {'B': 30, 'A': 80}
 SETUP_H = 0.9         # preflight + model download + two CUDA builds + validation + calibration (assumed)
 SETUP_H_AFTER_PILOT = 0.15  # same host after the pilot: incremental builds, validation; calibration adopted
 
@@ -88,11 +104,13 @@ class Cfg:
             self.cases.get('B', {}).update(workers=[1], per_worker=[8])
             self.cases.get('A', {}).update(workers=[1], per_worker=[4])
         self.reps = 1 if self.dry else a.reps
-        self.requests = a.requests or (40 if self.dry else 300)
+        self.duration = a.duration_s or (DRY_DURATION_S if self.dry else DURATION_S)
+        if not self.dry and self.duration < DURATION_S: sys.exit(f'--duration-s must be >= {DURATION_S} on the GPU host')
+        self.requests = a.requests  # trace rows per run; 0 = sized from the duration (trace_rows)
         self.budget = a.budget_gpu_hours
-        if self.pilot:  # Case B trace, 1 vs 2 workers x 8 requests, ours least-loaded + llama-server, 1 rep
+        if self.pilot:  # Case B trace, 1 vs 2 workers x 8 requests, ours least-loaded + llama-server, 3 reps
             self.cases = {'B': dict(CASES['B'], workers=[1, 2], per_worker=[8], policies=['least-loaded'])}
-            self.reps = 1; self.requests = a.requests or (40 if self.dry else 200)
+            self.reps = a.reps
             self.budget = self.gpus * PILOT_MAX_H
         self.gateway_port, self.worker_port, self.up_port, self.dispatch_port = (8180, 9201, 9301, 8190)
         self.pause_s = 2 if self.dry else 10
@@ -135,7 +153,15 @@ def pilot_gpu_hours_here(c):
 
 
 def run_seconds(c, x):
-    return RUN_OVERHEAD_S + c.requests / (x['workers'] * c.cases[x['case']]['rate'][x['per_worker']])
+    return RUN_OVERHEAD_S + c.duration + DRAIN_S
+
+
+def trace_rows(c, x):
+    return c.requests or int(x['workers'] * TRACE_REQ_S_PER_WORKER[x['case']] * c.duration)
+
+
+def client_processes(concurrency):
+    return -(-concurrency // CLIENT_SLOTS_PER_PROCESS)
 
 
 def estimate(c):
@@ -144,10 +170,9 @@ def estimate(c):
     for cname in c.cases:
         n = sum(x['case'] == cname for x in xs); h = sum(run_seconds(c, x) for x in xs if x['case'] == cname) / 3600
         print(f'case {cname}: {n} runs, {h:.2f} h')
-    print(f'runs: {len(xs)} ({c.reps} reps, {c.requests} requests each); run time {run_h:.2f} h + setup {setup} h = wall {wall_h:.2f} h')
+    print(f'runs: {len(xs)} ({c.reps} reps, {c.duration:.0f} s of load each); run time {run_h:.2f} h + setup {setup} h = wall {wall_h:.2f} h')
     print(f'GPU-hours on one {c.gpus}-GPU host (all {c.gpus} billed throughout): {c.gpus*wall_h:.1f} (budget {c.budget})')
-    print(f'assumptions: {RUN_OVERHEAD_S} s overhead per run; requests/s per worker ' +
-          '; '.join(f"{k}: {v['rate']}" for k, v in c.cases.items()))
+    print(f'assumptions: per run {RUN_OVERHEAD_S} s overhead + {c.duration:.0f} s load + {DRAIN_S} s drain')
     if used: print(f'pilot on this host already used {used:.1f} GPU-hours; remaining budget {c.budget-used:.1f}')
     if not c.dry and c.gpus*wall_h > c.budget - used:
         sys.exit(f'STOP: estimate {c.gpus*wall_h:.1f} GPU-hours exceeds the remaining budget of {c.budget-used:.1f}')
@@ -425,32 +450,41 @@ def run(c, resume):
             d = c.out/'runs'/n; d.mkdir(parents=True, exist_ok=True)
             case = c.cases[x['case']]
             x = dict(x, gateway_extra=routing_flags)
-            rows = p1_workloads.make_trace(c.requests, case['seed']+x['rep'], tenants=16, **case['trace'])
-            (d/'trace.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
+            # one trace per (case, workers, rep), shared by every system and policy of that cell
+            tf = c.out/'traces'/f"{x['case']}-w{x['workers']}-r{x['rep']}.jsonl"
+            if not tf.exists():
+                tf.parent.mkdir(parents=True, exist_ok=True)
+                rows = p1_workloads.make_trace(trace_rows(c, x), case['seed']+x['rep'], tenants=16, **case['trace'])
+                tf.write_text(''.join(json.dumps(r)+'\n' for r in rows))
             rec = dict(name=n, **{k: v for k, v in x.items() if k != 'gateway_extra'}, routing_flags=routing_flags, gpu_before=None if c.dry else gpu_snapshot())
             try:
                 front, procs = start(c, x, d)
             except Exception as e:  # noqa: BLE001
                 rec.update(status=f'start_failed: {e}'); L.write(json.dumps(rec)+'\n'); L.flush(); print(n, rec['status']); continue
             try:
-                args = [PY, 'bench/run.py', '--url', front, '--trace', str(d/'trace.jsonl'), '--concurrency', str(x['concurrency']),
+                fpid = next(q['proc'].pid for q in procs if q['name'] == 'front')
+                nproc = client_processes(x['concurrency'])
+                args = [PY, 'bench/run.py', '--url', front, '--trace', str(tf), '--concurrency', str(x['concurrency']),
+                        '--processes', str(nproc), '--duration-s', str(c.duration), '--cpu-pid', f'front={fpid}',
                         '--timeout-ms', '120000', '--warmup', '0', '--state', str((d/'state.json').relative_to(ROOT)),
                         '--policy', f"{x['system']}-{x['policy']}", '--backend', 'upstream-cuda' if x['system'] == 'upstream' else 'worker-cuda',
                         '--output', str(d/'run')]
                 if x['system'] == 'upstream': args.append('--llama-server')
-                fpid = next(q['proc'].pid for q in procs if q['name'] == 'front')
-                ru0 = resource.getrusage(resource.RUSAGE_CHILDREN); f0 = cputime(fpid); t0 = time.time()
                 p = sh(args, capture_output=True, text=True)
-                el = time.time()-t0; ru1 = resource.getrusage(resource.RUSAGE_CHILDREN)
-                rec['cpu_client_pct'] = 100*((ru1.ru_utime-ru0.ru_utime)+(ru1.ru_stime-ru0.ru_stime))/el
-                rec['cpu_front_pct'] = 100*(cputime(fpid)-f0)/el  # gateway (ours) or dispatcher (upstream); % of one core
                 if p.returncode:
                     (d/'run-stderr.txt').write_text(p.stderr); rec['status'] = f'run_failed:{p.returncode}'
                 else:
                     rs = [json.loads(l) for l in (d/'run/requests.jsonl').read_text().splitlines() if l.strip()]
                     ok = [r for r in rs if r.get('success')]; s = json.loads((d/'run/summary.json').read_text())
                     get = lambda k: [r[k] for r in ok if r.get(k) is not None]
-                    rec.update(status='ok', requests=len(rs), successes=len(ok),
+                    cpu, dur = s['cpu'], s['duration']
+                    # % of one core over the load period; the 70% limit applies to each client process
+                    rec.update(cpu_method=cpu['method'], cpu_client_pct=cpu['client_max_pct'], cpu_client_total_pct=cpu['client_total_pct'],
+                               cpu_client_processes=[q['cpu_pct'] for q in cpu['client_processes']], cpu_coordinator_pct=cpu['coordinator_pct'],
+                               cpu_front_pct=cpu['monitored'].get('front'),  # gateway (ours) or dispatcher (upstream)
+                               client_processes=len(cpu['client_processes']), load_s=cpu['load_s'], duration_s=dur['target_s'],
+                               last_issue_s=dur['last_issue_s'], trace_requests=dur['trace_requests'], trace_exhausted=dur['trace_exhausted'])
+                    rec.update(status='trace_exhausted' if dur['trace_exhausted'] else 'ok', requests=len(rs), successes=len(ok),
                                ttft_mean=statistics.fmean(get('ttft_ms')) if get('ttft_ms') else None,
                                ttft_p50=pct(get('ttft_ms'), .5), ttft_p95=pct(get('ttft_ms'), .95),
                                prompt_tokens_mean=statistics.fmean(get('prompt_tokens')) if get('prompt_tokens') else None,
@@ -466,31 +500,37 @@ def run(c, resume):
             time.sleep(c.pause_s)
 
 
-def cputime(pid):
-    t = subprocess.run(['ps', '-o', 'cputime=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
-    s = 0.0
-    for x in (t.replace('-', ':').split(':') if t else []): s = s*60 + float(x)
-    return s
+def pilot_checks(v, rs, reps):
+    """Pilot pass rules (unchanged from 2026-12-22) over 4 cells x reps runs. Scaling: median tok/s per
+    (system, workers) over the reps. CPU: every run, each client process (max) and the front."""
+    ok = [r for r in rs.values() if r.get('status') == 'ok']
+    by = {}
+    for r in ok: by.setdefault((r['system'], r['workers']), []).append(r['output_tok_s'])
+    tok = {k: statistics.median(xs) for k, xs in by.items()}
+    ratio = lambda s: tok[(s, 2)]/tok[(s, 1)] if (s, 1) in tok and (s, 2) in tok else None
+    scale, up = ratio('ours'), ratio('upstream')
+    under = lambda r, k: r.get(k) is not None and r[k] < PILOT_CPU_MAX_PCT
+    checks = {
+        'integration failures = 0': v['integration_failures'] == 0 and v.get('integration_comparisons', 0) > 0,
+        'all runs ok, 0 failed requests': len(ok) == len(rs) == 4*reps and all(r['successes'] == r['requests'] for r in ok),
+        f'ours scaling >= {PILOT_SCALING_MIN}x': scale is not None and scale >= PILOT_SCALING_MIN,
+        f'client CPU < {PILOT_CPU_MAX_PCT:.0f}% of a core (each client process)': bool(ok) and all(under(r, 'cpu_client_pct') for r in ok),
+        f'gateway/dispatcher CPU < {PILOT_CPU_MAX_PCT:.0f}% of a core': bool(ok) and all(under(r, 'cpu_front_pct') for r in ok)}
+    return checks, scale, up, tok
 
 
 def pilot_verdict(c):
     pre = json.loads((c.out/'preflight.json').read_text()); elapsed_h = (time.time()-pre['started'])/3600
     v = json.loads((c.out/'validate/summary.json').read_text())
     rs = {r['name']: r for r in (json.loads(l) for l in (c.out/'runs.jsonl').read_text().splitlines() if l.strip())}
-    ok = [r for r in rs.values() if r.get('status') == 'ok']
-    tok = {(r['system'], r['workers']): r['output_tok_s'] for r in ok}
-    scale = tok[('ours', 2)]/tok[('ours', 1)] if ('ours', 1) in tok and ('ours', 2) in tok else None
-    up = tok[('upstream', 2)]/tok[('upstream', 1)] if ('upstream', 1) in tok and ('upstream', 2) in tok else None
-    checks = {
-        'integration failures = 0': v['integration_failures'] == 0 and v.get('integration_comparisons', 0) > 0,
-        'all runs ok, 0 failed requests': len(ok) == len(rs) == 4 and all(r['successes'] == r['requests'] for r in ok),
-        f'ours scaling >= {PILOT_SCALING_MIN}x': scale is not None and scale >= PILOT_SCALING_MIN,
-        f'client CPU < {PILOT_CPU_MAX_PCT:.0f}% of a core': all(r.get('cpu_client_pct', 1e9) < PILOT_CPU_MAX_PCT for r in ok),
-        f'gateway/dispatcher CPU < {PILOT_CPU_MAX_PCT:.0f}% of a core': all(r.get('cpu_front_pct', 1e9) < PILOT_CPU_MAX_PCT for r in ok),
-        f'done within {PILOT_MAX_H*60:.0f} min': elapsed_h <= PILOT_MAX_H}
-    res = dict(checks=checks, ours_scaling=scale, upstream_scaling=up, elapsed_min=elapsed_h*60,
+    checks, scale, up, tok = pilot_checks(v, rs, c.reps)
+    checks[f'done within {PILOT_MAX_H*60:.0f} min'] = elapsed_h <= PILOT_MAX_H
+    res = dict(checks=checks, ours_scaling=scale, upstream_scaling=up, elapsed_min=elapsed_h*60, reps=c.reps,
+               median_tok_s={f'{s}-w{w}': t for (s, w), t in sorted(tok.items())},
                runs={n: {k: r.get(k) for k in ('status', 'output_tok_s', 'ttft_mean', 'ttft_p95', 'cache_hit_token_ratio',
-                                                 'cpu_client_pct', 'cpu_front_pct', 'successes', 'requests')} for n, r in rs.items()},
+                                                 'cpu_client_pct', 'cpu_client_total_pct', 'cpu_client_processes', 'cpu_front_pct',
+                                                 'cpu_method', 'load_s', 'last_issue_s', 'trace_exhausted', 'successes', 'requests')}
+                     for n, r in rs.items()},
                verdict=('NOT APPLICABLE (dry run: one Mac GPU shared by both workers)' if c.dry else
                         'PASS' if all(checks.values()) else 'FAIL'))
     (c.out/'pilot_verdict.json').write_text(json.dumps(res, indent=1))
@@ -538,7 +578,8 @@ if __name__ == '__main__':
     p.add_argument('stage', choices=['estimate', 'preflight', 'build', 'validate', 'calibrate', 'run', 'summarize', 'all', 'pilot'])
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--reps', type=int, default=3)
-    p.add_argument('--requests', type=int, default=0, help='requests per run (default 300; dry run 40)')
+    p.add_argument('--requests', type=int, default=0, help='trace rows per run (default: sized so 60 s of load cannot exhaust it)')
+    p.add_argument('--duration-s', type=float, default=0, help=f'steady load per run (default {DURATION_S}; dry run {DRY_DURATION_S}; GPU host >= {DURATION_S})')
     p.add_argument('--cases', default='AB', help='subset of cases, e.g. B')
     p.add_argument('--budget-gpu-hours', type=float, default=16.0)
     p.add_argument('--resume', action='store_true')
