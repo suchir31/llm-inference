@@ -1,0 +1,10 @@
+scenario                     baseline max_abs (pass)   e max_abs (pass)
+full_prefix_hit              n=7  base pass 0 max 0.0308938   e pass 2 max 0.0258994
+cross_tenant_miss            n=7  base pass 3 max 0.0252507   e pass 3 max 0.0252927
+fixed_chunk16                n=7  base pass 0 max 0.0645981   e pass 1 max 0.0253096
+mixed_batch                  n=7  base pass 0 max 0.0363722   e pass 1 max 0.0238991
+eviction_during_decode       n=7  base pass 4 max 0.0274668   e pass 4 max 0.0217404
+cancel_id_reuse              n=7  base pass 3 max 0.0250454   e pass 2 max 0.02421
+after_eviction               n=7  base pass 2 max 0.0356765   e pass 1 max 0.0271373
+shared_conversation          n=2  base pass 1 max 0.0203137   e pass 1 max 0.0159044
+e overall max 0.027137279510498047 baseline overall max 0.06459808349609375

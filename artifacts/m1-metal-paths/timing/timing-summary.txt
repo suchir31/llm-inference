@@ -1,0 +1,8 @@
+metal-baseline  prefill c128 median   12267 tok/s  c32   4977  chunk-1 (decode proxy)   509  max_abs c32 0.0320969 c128 0.0320969
+metal-a1        prefill c128 median   11988 tok/s  c32   4919  chunk-1 (decode proxy)   501  max_abs c32 0.0320969 c128 0.0320969
+metal-b         prefill c128 median   11790 tok/s  c32   4826  chunk-1 (decode proxy)   499  max_abs c32 0.0266247 c128 0.0266247
+metal-c         prefill c128 median    7607 tok/s  c32   4031  chunk-1 (decode proxy)   505  max_abs c32 0.0298414 c128 0.0298414
+metal-d         prefill c128 median    1762 tok/s  c32   1682  chunk-1 (decode proxy)   480  max_abs c32 0.00635147 c128 0.00635147
+metal-e         prefill c128 median    1616 tok/s  c32   1555  chunk-1 (decode proxy)   507  max_abs c32 0 c128 0
+cpuC-tiled      prefill c128 median    1005 tok/s  c32    960  chunk-1 (decode proxy)   619  max_abs c32 0 c128 1.08761
+cpuC-notile     prefill c128 median     970 tok/s  c32    953  chunk-1 (decode proxy)   630  max_abs c32 0 c128 0

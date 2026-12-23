@@ -1,0 +1,24 @@
+{
+  "llama_cpp": {
+    "repository": "https://github.com/ggml-org/llama.cpp.git",
+    "commit": "e1c548b6be9366e4186d13419877fcdf4cf3e9aa"
+  },
+  "httplib": {
+    "version": "0.18.3",
+    "sha256": "a0a0c13dc086663863dbe6730a19716f7d3744904b6205496e8301750814dbd5"
+  },
+  "json": {
+    "version": "3.11.3",
+    "sha256": "9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6"
+  },
+  "go": "1.24.1",
+  "model": {
+    "name": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "repository": "bartowski/SmolLM2-135M-Instruct-GGUF",
+    "revision": "f0a2b81d63eb57be0e90e82e327e03a7fc66a7dc",
+    "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+    "license": "Apache-2.0",
+    "url": "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/f0a2b81d63eb57be0e90e82e327e03a7fc66a7dc/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "fingerprint": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1"
+  }
+}

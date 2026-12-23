@@ -1,0 +1,104 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 23405cf..7850877 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -2823,6 +2823,13 @@ static void ggml_metal_op_mul_mat_scale(ggml_metal_op_t ctx, const ggml_tensor *
+     ggml_metal_encoder_dispatch_threadgroups(enc, op->ne[1], op->ne[2]*op->ne[3], 1, nth, 1, 1);
+ }
+ 
++// M1 DIAGNOSTIC PATCH (2026-12-23): env-controlled kernel forcing and logging; unset = pinned behavior.
++static bool m1_env(const char * k) { return getenv(k) != nullptr; }
++static void m1_log_mm(const ggml_tensor * op, const char * path) {
++    static const bool on = m1_env("M1_KLOG");
++    if (on) fprintf(stderr, "M1K mm %s %s ne11=%lld path=%s\n", op->name, ggml_type_name(op->src[0]->type), (long long) op->src[1]->ne[1], path);
++}
++
+ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+     ggml_tensor * op = ctx->node(idx);
+ 
+@@ -2835,7 +2842,19 @@ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+         return ggml_metal_op_fwht(ctx, idx);
+     }
+ 
+-    if (props_dev->has_simdgroup_mm && ggml_metal_op_mul_mat_use_mma(op)) {
++    static const bool m1_force_mv = m1_env("M1_MM_FORCE_MV");
++    // M1_MM_ONLY=mma|ext|mm: allow only that size-dependent matmul path; every other call uses mul_mv
++    static const char * m1_only = getenv("M1_MM_ONLY");
++    const bool m1_allow_mma = !m1_only || strcmp(m1_only, "mma") == 0;
++    const bool m1_allow_ext = !m1_only || strcmp(m1_only, "ext") == 0;
++    const bool m1_allow_mm  = !m1_only || strcmp(m1_only, "mm")  == 0;
++    if (m1_force_mv) {
++        m1_log_mm(op, "mv_forced");
++        return ggml_metal_op_mul_mat_mv(ctx, idx);
++    }
++
++    if (m1_allow_mma && props_dev->has_simdgroup_mm && ggml_metal_op_mul_mat_use_mma(op)) {
++        m1_log_mm(op, "mma");
+         return ggml_metal_op_mul_mat_mma(ctx, idx);
+     }
+ 
+@@ -2856,7 +2875,7 @@ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+ 
+     // first try to use small-batch mat-mv kernels
+     // these should be efficient for BS [2, ~8]
+-    if (op->src[1]->type == GGML_TYPE_F32 && (ne00%128 == 0) &&
++    if (m1_allow_ext && op->src[1]->type == GGML_TYPE_F32 && (ne00%128 == 0) &&
+         (
+          (
+           (
+@@ -2926,6 +2945,7 @@ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+                 GGML_ABORT("unsupported ne11");
+         };
+ 
++        m1_log_mm(op, "mv_ext");
+         auto pipeline = ggml_metal_library_get_pipeline_mul_mv_ext(lib, op, nsg, nxpsg, r1ptg);
+ 
+         ggml_metal_kargs_mul_mv_ext args = {
+@@ -2956,7 +2976,7 @@ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+         ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op),         3);
+ 
+         ggml_metal_encoder_dispatch_threadgroups(enc, ((ne01 + r0ptg - 1)/r0ptg), ((ne11 + r1ptg - 1)/r1ptg), ne12*ne13, 32, nsg, 1);
+-    } else if (ggml_metal_op_mul_mat_use_mm(op, props_dev->has_simdgroup_mm)) {
++    } else if (m1_allow_mm && ggml_metal_op_mul_mat_use_mm(op, props_dev->has_simdgroup_mm)) {
+         //GGML_LOG_INFO("matrix: ne00 = %6d, ne01 = %6d, ne02 = %6d, ne11 = %6d, ne12 = %6d\n", ne00, ne01, ne02, ne11, ne12);
+ 
+         // some Metal matrix data types require aligned pointers
+@@ -2968,6 +2988,7 @@ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+         //    default: break;
+         //}
+ 
++        m1_log_mm(op, props_dev->has_tensor ? "mm_tensor_api" : "mm");
+         auto pipeline = ggml_metal_library_get_pipeline_mul_mm(lib, op);
+ 
+         ggml_metal_kargs_mul_mm args = {
+@@ -3003,6 +3024,7 @@ static int ggml_metal_op_mul_mat_impl(ggml_metal_op_t ctx, int idx) {
+ 
+         ggml_metal_encoder_dispatch_threadgroups(enc, ((ne11 + nr1 - 1) / nr1), ((ne01 + nr0 - 1) / nr0), ne12 * ne13, 32, nsg, 1);
+     } else {
++        m1_log_mm(op, "mv");
+         return ggml_metal_op_mul_mat_mv(ctx, idx);
+     }
+ 
+@@ -3325,6 +3347,10 @@ bool ggml_metal_op_flash_attn_ext_use_vec(const ggml_tensor * op) {
+     const int64_t ne01 = op->src[0]->ne[1]; // batch size
+ 
+     // use vec kernel if the batch size is small and if the head size is supported
++    // M1 DIAGNOSTIC PATCH: M1_FA_FORCE=vec | nonvec overrides the size switch
++    static const char * m1_fa = getenv("M1_FA_FORCE");
++    if (m1_fa && strcmp(m1_fa, "vec") == 0)    return ne00 % 32 == 0;
++    if (m1_fa && strcmp(m1_fa, "nonvec") == 0) return false;
+     return (ne01 < 20) && (ne00 % 32 == 0);
+ }
+ 
+@@ -3821,6 +3847,11 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+     const int n_kv_max_padded = use_sparse ? GGML_PAD(n_kv_max_sparse, OP_FLASH_ATTN_EXT_VEC_NCPSG) : 0;
+ 
+     const bool use_vec = ggml_metal_op_flash_attn_ext_use_vec(op);
++    {
++        static const bool on = getenv("M1_KLOG") != nullptr;
++        if (on) fprintf(stderr, "M1K fa %s ne01=%lld path=%s\n", op->name, (long long) op->src[0]->ne[1],
++                        use_vec ? "vec" : (ggml_metal_op_flash_attn_ext_use_tensor(op, ggml_metal_device_get_props(ctx->dev)->has_tensor) ? "tensor_api" : "nonvec"));
++    }
+ 
+     // with kv_rows, the non-vec path gathers the referenced rows into a contiguous buffer of the
+     // attention type - quantized KV is first dequantized with the F16 pass

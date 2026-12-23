@@ -1,0 +1,4 @@
+{"type":"system_info","info":"CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | DOTPROD = 1 | "}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0,"pass":true,"ref_ms":414.715542,"ms":319.839333,"tok_s":412.707213844}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":64,"threads":4,"max_abs":0,"pass":true,"ref_ms":414.715542,"ms":275.199083,"tok_s":479.652761052}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":0,"pass":true,"ref_ms":414.715542,"ms":260.678291,"tok_s":506.371280453}

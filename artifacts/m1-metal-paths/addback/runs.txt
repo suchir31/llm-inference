@@ -1,0 +1,7 @@
+baseline-rebuilt rc=0/0 env: 
+e-pass-rebuilt rc=0/0 env: M1_FA_FORCE=vec M1_MM_FORCE_MV=1
+add-fa-switch rc=0/0 env: M1_MM_ONLY=none
+add-mma rc=0/0 env: M1_FA_FORCE=vec M1_MM_ONLY=mma
+add-mv-ext rc=0/0 env: M1_FA_FORCE=vec M1_MM_ONLY=ext
+add-mm-tensor rc=0/0 env: M1_FA_FORCE=vec M1_MM_ONLY=mm
+add-mm-simdgroup rc=0/0 env: M1_FA_FORCE=vec M1_MM_ONLY=mm GGML_METAL_TENSOR_DISABLE=1

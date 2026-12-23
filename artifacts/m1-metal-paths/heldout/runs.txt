@@ -1,0 +1,8 @@
+baseline rc=1 seconds=29
+e-fa-vec-mm-mv rc=1 seconds=61
+a1-fusion-off rc=1 env: GGML_METAL_FUSION_DISABLE=1
+a2-concur-off rc=1 env: GGML_METAL_CONCURRENCY_DISABLE=1
+a3-graphopt-off rc=1 env: GGML_METAL_GRAPH_OPTIMIZE_DISABLE=1
+c-fa-vec rc=1 env: M1_FA_FORCE=vec
+d-mm-mv rc=1 env: M1_MM_FORCE_MV=1
+x-tensor-off rc=1 env: GGML_METAL_TENSOR_DISABLE=1

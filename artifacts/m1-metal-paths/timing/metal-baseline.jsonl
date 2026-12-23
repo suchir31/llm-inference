@@ -1,0 +1,11 @@
+{"type":"system_info","info":"MTL : EMBED_LIBRARY = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | SME = 1 | SME2 = 1 | ACCELERATE = 1 | REPACK = 1 | "}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":324.011458,"ms":35.901584,"tok_s":3676.71799662}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":324.011458,"ms":10.894625,"tok_s":12116.0664089}
+{"type":"compare","rep":1,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":260.304041,"ms":26.278875,"tok_s":5023.04607789}
+{"type":"compare","rep":1,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":260.304041,"ms":10.777667,"tok_s":12247.548565}
+{"type":"compare","rep":2,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":258.858042,"ms":27.66675,"tok_s":4771.06996666}
+{"type":"compare","rep":2,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":258.858042,"ms":10.740958,"tok_s":12289.4065874}
+{"type":"compare","rep":3,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":259.105416,"ms":26.523084,"tok_s":4976.79681594}
+{"type":"compare","rep":3,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":259.105416,"ms":10.633334,"tok_s":12413.7923252}
+{"type":"compare","rep":4,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":259.12475,"ms":26.35175,"tok_s":5009.15498971}
+{"type":"compare","rep":4,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":0.032096862793,"pass":false,"ref_ms":259.12475,"ms":10.760375,"tok_s":12267.2304636}

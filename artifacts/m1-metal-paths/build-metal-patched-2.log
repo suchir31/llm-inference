@@ -1,0 +1,31 @@
+[  5%] Built target ggml-base
+[  6%] Built target ggml-blas
+[  7%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-ops.cpp.o
+[ 19%] Built target ggml-cpu
+[ 19%] Linking CXX shared library ../../../../bin/libggml-metal.dylib
+[ 69%] Built target ggml-metal
+[ 69%] Linking CXX shared library ../../../bin/libggml.dylib
+[ 70%] Built target ggml
+[ 71%] Linking CXX shared library ../../bin/libllama.dylib
+[ 98%] Built target llama
+[ 98%] Linking CXX executable m1_kernel_diag
+[100%] Built target m1_kernel_diag
+[  5%] Built target ggml-base
+[  6%] Built target ggml-blas
+[ 17%] Built target ggml-cpu
+[ 68%] Built target ggml-metal
+[ 69%] Built target ggml
+[ 97%] Built target llama
+[ 97%] Linking CXX shared library libllama_adapter.dylib
+[ 98%] Built target llama_adapter
+[100%] Linking CXX executable engine_tests
+[100%] Built target engine_tests
+[  5%] Built target ggml-base
+[  6%] Built target ggml-blas
+[ 57%] Built target ggml-metal
+[ 68%] Built target ggml-cpu
+[ 69%] Built target ggml
+[ 97%] Built target llama
+[ 98%] Built target llama_adapter
+[ 98%] Linking CXX executable serving_validation
+[100%] Built target serving_validation

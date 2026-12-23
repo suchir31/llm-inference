@@ -1,7 +1,11 @@
 // M1 kernel-path diagnostic (2026-12-22, branch diag/m1-kernel-paths). Diagnostic only: the
 // strict M1 test and upstream_chunk_repro are unchanged. Same 132-token fixture and context
 // parameters as upstream_chunk_repro (n_ctx 6144, n_batch = n_ubatch = 128, 12 sequences,
-// unified KV, flash attention auto), CPU only.
+// unified KV, flash attention auto), CPU only by default.
+//
+// Environment (2026-12-23, Metal diagnosis; unset = previous behavior):
+//   M1_GPU_LAYERS=N   n_gpu_layers (default 0)
+//   M1_FLASH=auto|on|off  flash attention type (default auto)
 //
 //   m1_kernel_diag MODEL compare REF CHUNKS THREADS REPS   e.g. compare 32 1 4 1 / compare 1 2,8,16,32,128 4 1
 //   m1_kernel_diag MODEL trace A B THREADS                 first diverging tensor, chunk A vs chunk B
@@ -13,6 +17,7 @@
 #include "ggml.h"
 #include "ggml-backend.h"
 #include <algorithm>
+#include <cstdlib>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -53,6 +58,10 @@ static std::vector<float> run(int chunk, int threads, double &ms, Trace *trace) 
     auto cp = llama_context_default_params();
     cp.n_ctx = 6144; cp.n_batch = cp.n_ubatch = 128; cp.n_seq_max = 12;
     cp.n_threads = cp.n_threads_batch = threads; cp.kv_unified = true;
+    if (const char *f = std::getenv("M1_FLASH")) {
+        std::string v = f;
+        cp.flash_attn_type = v == "on" ? LLAMA_FLASH_ATTN_TYPE_ENABLED : v == "off" ? LLAMA_FLASH_ATTN_TYPE_DISABLED : LLAMA_FLASH_ATTN_TYPE_AUTO;
+    }
     if (trace) { cp.cb_eval = Trace::cb; cp.cb_eval_user_data = trace; }
     std::unique_ptr<llama_context, decltype(&llama_free)> ctx(llama_init_from_model(g_model, cp), llama_free);
     if (!ctx) throw std::runtime_error("context creation");
@@ -100,7 +109,8 @@ int main(int argc, char **argv) {
     try {
         if (argc < 3) throw std::runtime_error("usage: see header");
         llama_backend_init();
-        auto mp = llama_model_default_params(); mp.n_gpu_layers = 0;
+        auto mp = llama_model_default_params();
+        mp.n_gpu_layers = std::getenv("M1_GPU_LAYERS") ? std::atoi(std::getenv("M1_GPU_LAYERS")) : 0;
         g_model = llama_model_load_from_file(argv[1], mp);
         if (!g_model) throw std::runtime_error("model load");
         const auto *vocab = llama_model_get_vocab(g_model);

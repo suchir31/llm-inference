@@ -1,0 +1,12 @@
+{
+  "comparisons": 51,
+  "evictions": 90,
+  "failures": 38,
+  "high_precision_control": false,
+  "integration_comparisons": 3915,
+  "integration_failures": 0,
+  "integration_max_abs": 0.0,
+  "multi_token_failures": 2,
+  "serving_strict_failures": 38,
+  "type": "summary"
+}

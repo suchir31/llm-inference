@@ -1,0 +1,32 @@
+{
+  "command": [
+    "build-m1-metal-patched/serving_validation",
+    "models/model.gguf",
+    "tests/fixtures/p02-heldout.json",
+    "99"
+  ],
+  "input_sha256": {
+    "build-m1-metal-patched/serving_validation": "19f4bb4809cc5406c7c182ec0c1fbefe5994989dda69e188c9eeaafea8715c46",
+    "models/model.gguf": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+    "tests/fixtures/p02-heldout.json": "d875cd1eb360cfc9853ac7ea8761c73b88bbe4c98d04ab0d2deab0a791a7b15e"
+  },
+  "source_sha256": {
+    "engine/tests/m1_kernel_diag.cpp": "1a3bcca0247d79837e4fb9f1fecd30cb84cd722e100266b31b32093b7e970fc5",
+    "engine/tests/numerical_repro.cpp": "c0cf87c95a86d90a22308867f72d0a1879728b94ec546df4b376d4bb93e2c872",
+    "engine/tests/numerical_support.hpp": "b03da1eb8e5c42f1461c8d8a93736c7ffc04b2500341d093b3a654d676f1ec51",
+    "engine/tests/replay_repro.cpp": "b7ed2cc9b98dda52cf03790653f5ed5b2153161ece7497e5514879b2c17b1a14",
+    "engine/tests/serving_validation.cpp": "62aa05995c9a406e9c6661498c489a4ec2907f0717fc3391e01f570b03289100",
+    "engine/tests/test_engine.cpp": "c31ba7e314d6975c3a3eeb2fe3cda1a75a02a96be7c327e5ca3377d7b8f1dcba",
+    "engine/tests/upstream_chunk_repro.cpp": "c909b75eb1268906e476de0af1d962c3bd94eb8766b61e31dba27036981062af",
+    "engine/CMakeLists.txt": "82bb3159145540c786a4c4dee238758fb5ee179ffea484b276adc6c99cb24d3c",
+    "engine/src/backend/llama_backend.cpp": "0165f377d7b001430ece39fc8412788604165464adcc5eab0c29621c63b758b3",
+    "dependencies.json": "c84620bb589fd04eddbeb5768f9553209e75d1503f63836e24ecf9f8400bcf91",
+    "scripts/record-numerical.py": "834d292af8500c0a3bbef033723c327b9c609ac53125011aa45846f6315f37e0"
+  },
+  "started_unix": 1798031572.2838242,
+  "timeout_seconds": 1200,
+  "source_status": " M engine/CMakeLists.txt\n M engine/tests/m1_kernel_diag.cpp\n",
+  "upstream_commit": "e1c548b6be9366e4186d13419877fcdf4cf3e9aa",
+  "exit_code": 1,
+  "finished_unix": 1798031601.143161
+}

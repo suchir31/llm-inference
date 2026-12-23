@@ -1,0 +1,21 @@
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index eccb836..ab4fd67 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -9691,6 +9691,16 @@ static void ggml_compute_forward_flash_attn_ext_f16(
+                                 k_can_to_float &&
+                                 v_can_to_float &&
+                                 neq1 >= Q_TILE_SZ);
++        // M1 DIAGNOSTIC PATCH (2026-12-23): M1_CPU_FA_NOTILE=1 forces the non-tiled path at every size
++        static const bool m1_notile = getenv("M1_CPU_FA_NOTILE") != nullptr;
++        if (m1_notile) {
++            if (use_tiled && ith == 0) {
++                fprintf(stderr, "M1K cpu_fa neq1=%lld tiled->nontiled\n", (long long) neq1);
++            }
++            use_tiled = false;
++        } else if (use_tiled && ith == 0 && getenv("M1_KLOG")) {
++            fprintf(stderr, "M1K cpu_fa neq1=%lld tiled\n", (long long) neq1);
++        }
+ #if defined(GGML_SIMD) && !defined(__x86_64__) && !defined(_M_X64)
+ #if defined(__ARM_FEATURE_SVE)
+         const int64_t f32_epr = svcntw();
