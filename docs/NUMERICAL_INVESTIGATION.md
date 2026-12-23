@@ -1,6 +1,33 @@
 # Real-backend numerical release blocker
 
-Status: **unresolved; do not claim real-model numerical equivalence is complete.** The stricter optional real-model suite intentionally exits nonzero. The tolerance is not relaxed to hide this result.
+Status: **FAIL; cause identified (size-dependent kernels), accepted as a known limit for this release (2026-12-23); do not claim real-model numerical equivalence is complete.** The stricter optional real-model suite intentionally exits nonzero. The tolerance is not relaxed to hide this result.
+
+## Kernel-path diagnosis and release decision (2026-12-23)
+
+**Decision (user, 2026-12-23): M1 is accepted as a known limit for this release.** M1 stays
+**FAIL**; the 1e-3 limit, inputs, model and llama.cpp commit are unchanged.
+
+- **What the strict test measures.** It runs with 0 GPU layers in every build
+  (`engine/tests/test_engine.cpp`), so 0.882731 is a CPU result, including in the Metal build.
+  With full Metal offload (`n_gpu_layers = 99`), 1 vs 32 = 0.032097 (P0 matrix, reproduced).
+- **Proven cause: size-dependent kernel selection** (diagnostic builds; on/off and add-back tests;
+  one fixture, model and machine).
+  - CPU: the i8mm two-row Q4_K/Q6_K kernel, used only for even token counts, alone reproduces a
+    failure (0.824594); BLAS, Accelerate, llamafile and repack also change the error. With all of
+    them off (variant C), 1 vs 2, 8, 16, 32 and the sampled sizes 33–56 are exact; at 64+ tokens tiled flash attention gives 1.0876,
+    which drops to 0 when forced non-tiled and returns when tiling is restored.
+  - Metal: MMA (2–16 tokens), mul_mm on the M5 tensor API (> 16 tokens) and the flash-attention
+    vec/non-vec switch at 20 tokens. Each alone exceeds 1e-3; the first difference is layer 0's
+    Q projection (0.00504) on identical inputs. Fusion, concurrency and graph optimization have
+    no effect.
+- **Cost of removing it.** Forcing mul_mv and vec flash attention at every size gives 0 for every
+  size tested, but 128-token prefill drops from 12,267 to 1,616 tok/s (7.6x) and the held-out
+  suite still has 36/51 strict failures (baseline 38/51; 0 trajectory changes vs 2). The
+  remaining failures depend on cache history; suspected, not proven.
+- **Evidence:** branch `diag/m1-kernel-paths` @ `6efe922` (`artifacts/m1-kernel-paths/`) and
+  branch `diag/m1-metal-paths` @ `60af19d` (`artifacts/m1-metal-paths/SUMMARY.md`, patches in
+  `patches/`), in the `llm-inference-m1` worktree; not merged. Diagnostic patches were applied
+  only to a separate copy of llama.cpp.
 
 ## P0.2 attribution and acceptance proposal
 

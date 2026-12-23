@@ -131,14 +131,16 @@ bootstrap CI for TTFT. Source: `artifacts/phase2-p1-fix/summary.md`.
   and sometimes different text, depending on batch composition and cache history (held-out
   set: 2/51 Metal and 17/51 CPU trajectories changed). The adapter matches direct upstream
   llama.cpp exactly; the variation is in upstream execution.
-- **The M1 strict numerical test fails:** 1-token vs 32-token prefill on CPU differs by
-  0.882731 in max absolute logit (threshold 1e-3). It reproduces in upstream llama.cpp alone;
-  the test stays strict and runs in the suite. See [the investigation](docs/NUMERICAL_INVESTIGATION.md).
-  On CPU the cause is batch-size-dependent kernels: the i8mm two-row quantized matmul alone
-  is sufficient to reproduce a failure, and a diagnostic build with all such kernels off
-  matches 1 vs 32 exactly but still fails 1 vs 128 (1.0876) through tiled flash attention.
-  One fixture, model and machine; the Metal cause is untested. M1 stays FAIL for the default
-  CPU build and for Metal.
+- **The M1 strict numerical test fails, and this release accepts it as a known limit.**
+  1-token vs 32-token prefill differs by 0.882731 in max absolute logit on CPU and by 0.032097
+  with full Metal offload (threshold 1e-3, unchanged; the test stays strict and runs in the
+  suite). It reproduces in upstream llama.cpp alone. The cause is that llama.cpp picks
+  different kernels for different batch sizes: on CPU the i8mm quantized matmul and tiled
+  flash attention (64+ tokens), on Metal the few-row and tensor-API matmuls and a
+  flash-attention switch at 20 tokens. Forcing the 1-token kernels everywhere removes the
+  difference in diagnostic builds but makes Metal prefill 7.6x slower and still leaves 36/51
+  held-out comparisons failing, so it is not used. One fixture, model and machine. See
+  [the investigation](docs/NUMERICAL_INVESTIGATION.md).
 - **Retained prompts stay at 4:** 8 was not accepted (margin change above the Metal limit in 3
   scenarios; cause not established).
 - **Prefix-aware routing concentrates load** on workers holding popular prefixes; the router's
