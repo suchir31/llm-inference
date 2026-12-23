@@ -1,17 +1,17 @@
 # P7 final report (DRAFT, 2026-12-23)
 
 > Draft for review. Written from committed evidence only: every source named below is committed
-> on branch `docs/p7-final-report`. The cited artifact files were committed with this report, unchanged;
+> on main (merged 2026-12-23, `261a298`). The cited artifact files were committed with this report, unchanged;
 > before that they existed only locally. Nothing was re-measured for this report, except the
 > Python unit tests (item in section 6), which were rerun on `78ae01e` as requested. Every number
 > was rechecked against its source on 2026-12-23 (Appendix B).
 
 ## Summary
 
-- **Not release-ready. Open before release:** (1) the work branches are not merged into main
-  (`docs/soak-pass-gpu-prep`, `measure/client-cpu`, `measure/2gpu-mode`, `docs/p7-final-report`;
-  the M1 diagnostic branches are evidence only); (2) a clean-checkout reproduction has not been
-  done; (3) no external review. **M1 is an accepted known limit and still FAIL**: the strict
+- **Not release-ready. Open before release:** (1) a clean-checkout reproduction has not been
+  done; (2) no external review. The work branches were merged into main on 2026-12-23 (`261a298`);
+  the M1 diagnostic branches are evidence only, tagged `m1-diag-kernel-paths` and
+  `m1-diag-metal-paths`, not merged. **M1 is an accepted known limit and still FAIL**: the strict
   numerical test stays strict and in the suite (user decision 2026-12-23).
 - **Upstream `llama-server` is faster than this system on the measured Apple host** in every
   matched primary comparison and at every closed-loop load level.
@@ -49,7 +49,8 @@ selects different kernels by batch size.
   difference at every size tested, but 128-token Metal prefill drops from 12,267 to 1,616 tok/s
   (7.6x) and 36/51 held-out strict comparisons still fail (baseline 38/51), so it is not used
   (`docs/NUMERICAL_INVESTIGATION.md`; raw results on `diag/m1-kernel-paths` @ `6efe922` and
-  `diag/m1-metal-paths` @ `60af19d`, committed, not merged).
+  `diag/m1-metal-paths` @ `60af19d`, committed and tagged `m1-diag-kernel-paths` /
+  `m1-diag-metal-paths`, not merged).
 
 ## 2. Mac performance (Apple M5, 16 GiB, Metal, SmolLM2-135M Q4_K_M)
 
