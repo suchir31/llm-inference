@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 2026-12-22. Current state first; history (newest first) below. Specification:
+Last updated 2026-12-23. Current state first; history (newest first) below. Specification:
 user brief plus the 11-page `Distributed_LLM_Serving_Architecture.pdf` (reviewed in the
 first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 
@@ -16,8 +16,8 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 | P3 prefill chunk | ⛔ Closed on **32/128** (default). Chunk 128 failed one numerical criterion with production settings; whole-chunk scheduling remains opt-in | [P3 report](PHASE2_P3_CHUNK128.md) |
 | P4 membership + faults | ✅ Done. Reloadable membership; real-worker fault tests 6/6 | `artifacts/phase2-p4/real-faults.json` |
 | P5 physical KV | ✅ Feasibility report only; no paging rewrite recommended | [P5 report](PHASE2_P5_KV_FEASIBILITY.md) |
-| P6 multi-host + soak | 🟡 Multi-host documented, **not executed** (one machine); overnight 7 h soak on 32/128 scheduled 2026-12-22 23:00 (`artifacts/phase2-p6/soak-overnight-32-128/`); functional smoke soak passed | [MULTI_HOST.md](MULTI_HOST.md), `bench/p6_soak.py` |
-| Gateway limits + fake pacing (branch `fix/gateway-limits-pacing`) | ✅ On branch, not merged. `-max-active` (default workers × slots), `-max-queue`, `-tenant-limit`; worker HTTP pool scales with slots; `--tick-ms` on a fixed clock. Free bottleneck test **PASS**: 4 workers 91.3% of ideal at 500 tok/s (was 59.4%), TTFT p95 46 ms (was 2,553 ms). Only P1 load-stage concurrency-32 runs were affected | `artifacts/bottleneck/`, [P1 report](PHASE2_P1_REPORT.md) |
+| P6 multi-host + soak | 🟡 Multi-host documented, **not executed** (one machine); overnight 7 h soak on 32/128 **in progress** (`artifacts/phase2-p6/soak-overnight-merged/`): 54 completed windows, 16,200 requests, 0 failures/run errors at 2026-12-23 05:47 UTC. Final acceptance pending; functional smoke soak passed | [MULTI_HOST.md](MULTI_HOST.md), `bench/p6_soak.py` |
+| Gateway limits + fake pacing | ✅ Merged into main (2026-12-22, `2c869cb`). `-max-active` (default workers × slots), `-max-queue`, `-tenant-limit`; worker HTTP pool scales with slots; `--tick-ms` on a fixed clock. Free bottleneck test **PASS**: 4 workers 91.3% of ideal at 500 tok/s (was 59.4%), TTFT p95 46 ms (was 2,553 ms). Only P1 load-stage concurrency-32 runs were affected | `artifacts/bottleneck/`, [P1 report](PHASE2_P1_REPORT.md) |
 | Retained prompts | `--retained` flag, **default 4**; R = 8 **not accepted, cause not established** (margin change 0.0228 > 0.018982 in 3 scenarios). **All Mac results: 4 retained** | [RETAINED_PROMPTS.md](RETAINED_PROMPTS.md) |
 | Routing workload (GPU plan, R = 4) | 📝 Plan + Mac dry run; nothing rented. Gate passed (prefix-load +22/+41 pt over RR) with tenant = group (confirmed); llama-server at its default `--cache-ram 8192` (confirmed; earlier runs: 0); routing calibrated once on one worker before the matrix; hotspot simulation; 84 runs, est. 12.1 GPU-h (guard 16); host >= 64 GB RAM | [ROUTING_WORKLOAD_PLAN.md](ROUTING_WORKLOAD_PLAN.md) |
 | GPU pilot + host setup | ✅ Ready, dry-run on Mac; nothing rented. `scale_cuda.py pilot` (2 GPUs, PASS rule fixed), `scripts/make_gpu_bundle.sh`, `scripts/setup_cuda_host.sh` | [GPU_RUNBOOK.md](GPU_RUNBOOK.md) |
@@ -26,13 +26,27 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 | P7 final report | ⏳ Not started | |
 | Release (M4) | ❌ Not release-ready | |
 
+### Progress check (2026-12-23 05:47 UTC)
+
+P0/P0.2, the reduced P1 campaign and P1.5 fixes are complete. P2 remains
+experimental without live validation; P3 chunk 128 was rejected; P4 fault tests
+and P5 feasibility are complete. P6 is partial and P7 final reporting remains
+outstanding (a README draft exists). These phases have different scopes, so a
+single completion percentage would misrepresent acceptance.
+
+The active soak has no `final.json` or `check.json` yet. Its sampled memory
+pressure levels include 1 and 2; this is preliminary reliability evidence, not
+a new controlled performance result. Do not mark the soak passed until its
+final drain, RSS-growth and latency-drift checks are available. CUDA and
+multi-host measurements remain unexecuted; M1 still fails and release is blocked.
+
 ### Verification counts (2026-12-22)
 
 | Suite | Result | Command |
 |---|---|---|
 | Deterministic C++ (`build/engine_tests`) | 28 passed, 0 failed | `./scripts/test.sh` |
 | Real-model C++ (`build-real/engine_tests models/model.gguf`) | 29 passed, **1 failed** (M1, 0.882731, expected) | see REPRODUCIBILITY.md |
-| Go gateway (`go test -race`) | 36 passed, 0 failed (branch: 41, with 5 limit tests incl. subtests) | `./scripts/test.sh` |
+| Go gateway (`go test -race`) | 41 passed, 0 failed in the recorded merge verification (includes 5 limit tests incl. subtests) | `./scripts/test.sh` |
 | Process integration | 10 passed, 0 failed | `./scripts/test.sh` |
 | Python harness unit tests | 30 passed, 0 failed | `./scripts/test.sh` |
 | Held-out numerical, default 32/128 (Metal) | `results.jsonl` byte-identical to P0.2 (38 strict failures, 2 trajectory changes, 0 integration failures, as accepted) | `artifacts/phase2-p3/check1-default/` |
@@ -86,7 +100,7 @@ No numerical test is disabled; the strict real-model command is expected to exit
 - [x] Pluggable membership (static, reloadable file) and real-worker fault tests: 6/6 pass (P4).
 - [x] Recorded crash/interruption/replacement timeline in bench/results/failure.
 - [x] Health detection/restoration observed through per-worker metrics at 50 ms polling resolution.
-- [ ] Extended soak/memory-growth campaign (script ready: `bench/p6_soak.py`; overnight run pending), network partitions and repeated failure sweeps.
+- [ ] Extended soak/memory-growth campaign (script ready: `bench/p6_soak.py`; overnight run in progress; final acceptance pending), network partitions and repeated failure sweeps.
 
 ### M4 — release
 - [x] Build/launch/stop/smoke/benchmark/failure scripts.

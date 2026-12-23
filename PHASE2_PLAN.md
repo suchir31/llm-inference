@@ -1,5 +1,15 @@
 # Phase 2 execution plan
 
+## Current status (2026-12-23)
+
+This file preserves the original plan and historical session disposition below.
+For completed work and current gates, see
+[Implementation status](docs/IMPLEMENTATION_STATUS.md). Conditional P1 was approved
+and its reduced campaign completed; the older awaiting-approval and not-started
+statements below describe earlier sessions. P6 overnight soak is in progress;
+P7 final reporting and CUDA/multi-host measurements remain outstanding. M1 still
+fails; no release acceptance is implied.
+
 ## Scope and gates
 
 Continue the existing implementation. Preserve the pinned dependencies, public API,
