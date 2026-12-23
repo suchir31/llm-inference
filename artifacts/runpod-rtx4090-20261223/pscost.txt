@@ -1,0 +1,3 @@
+ps -p PID -o rss=: 4.6 ms CPU per call, 4.8 ms wall; visible processes: 11
+  2 monitored processes x 4/s -> 4% of one core from sampling alone
+  3 monitored processes x 4/s -> 5% of one core from sampling alone

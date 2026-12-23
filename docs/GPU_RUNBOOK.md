@@ -55,10 +55,13 @@ scp -r ubuntu@HOST:llm-inference/artifacts/scale-cuda* artifacts/
 | build | CUDA builds for the local GPU architecture (`CMAKE_CUDA_ARCHITECTURES=native`) |
 | validate | **hard gate:** 0 adapter-vs-direct failures at R = 4 (margin, flips, trajectories reported only) |
 | calibrate | one worker, once: `-prefill-rate`, `-load-penalty`; the full run adopts the pilot's values (same GPU model required) |
-| pilot verdict | PASS = 0 correctness failures, ours 2-worker tok/s >= 1.7x 1-worker, client and gateway < 70% of one core, <= 60 min |
+| pilot verdict | PASS = 0 correctness failures, ours 2-worker tok/s >= 1.7x 1-worker (median of 3 reps), each client process and the gateway < 70% of one core, <= 60 min |
+| every run | 60 s of steady load, 3 reps; client in ceil(concurrency/4) processes; CPU from `/proc/<pid>/stat` over the load period ([settings, 2026-12-23](GPU_PILOT_RTX4090_20261223.md)) |
 | run | stops before passing 16 GPU-hours, counting the pilot on the same host |
 
 ## Cost
 
-Pilot <= 1 h on the 4-GPU host (<= 4 GPU-hours). Full run after it: 2.28 h estimated (9.1
-GPU-hours). Total <= ~13 GPU-hours, ~3.3 h, roughly $15 on-demand; the guard stops at 16 GPU-hours.
+With the 2026-12-23 measurement settings: pilot ≈ 32 min on the 4-GPU host (12 runs of 2 min plus
+setup stages). Full run after it: 84 runs, 2.8 h + 0.15 h setup. Total ≈ 3.9 h including bundle
+setup and copies, ≈ 15.6 GPU-hours billed; the guard (pilot + full) counts ≈ 13.9 of 16. RunPod
+cost estimate: [GPU_PILOT_RUNBOOK_RUNPOD.md](GPU_PILOT_RUNBOOK_RUNPOD.md#time-and-cost-one-4-gpu-pod-pilot-then-full-matrix).

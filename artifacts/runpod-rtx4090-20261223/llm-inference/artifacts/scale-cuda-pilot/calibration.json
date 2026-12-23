@@ -1,0 +1,22 @@
+{
+ "prefill_ms_per_token": 0.07044107931071002,
+ "prefill_rate_tok_per_ms": 14.196261752167073,
+ "load_penalty_ms": 11.505399812645566,
+ "uncached_range": [
+  96,
+  1175
+ ],
+ "prefill_points": 160,
+ "queue_mean_ttft_ms": {
+  "1": 47.6523468241794,
+  "2": 48.85479377602072,
+  "4": 56.12130317119105,
+  "8": 74.10962944898831,
+  "12": 129.71554972803764,
+  "16": 234.31830776722305
+ },
+ "measured": "2026-12-23 17:24:28",
+ "dry_run": false,
+ "gpu0_name": "NVIDIA GeForce RTX 4090",
+ "rule": "one worker, measured once, set before the matrix; no tuning after routing results"
+}

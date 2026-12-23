@@ -1,0 +1,63 @@
+== estimate
+case B: 12 runs, 0.23 h
+runs: 12 (3 reps, 10 s of load each); run time 0.23 h + setup 0.9 h = wall 1.13 h
+GPU-hours on one 2-GPU host (all 2 billed throughout): 2.3 (budget 2.0)
+assumptions: per run 50 s overhead + 10 s load + 10 s drain
+== preflight
+preflight ok dry run
+== build
+build: dry run reuses build-metal and build-baseline-metal
+== validate
+validate: {"integration_comparisons": 3915, "integration_failures": 0, "retained": 4, "exit": 1}
+  reported, not gated: full_prefix_hit {"max_abs": 0.030893802642822266, "max_margin_delta": 0.011089324951171875, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 7, "min_top5_overlap": 1.0}
+  reported, not gated: cross_tenant_miss {"max_abs": 0.025250673294067383, "max_margin_delta": 0.007572174072265625, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 4, "min_top5_overlap": 0.8}
+  reported, not gated: fixed_chunk16 {"max_abs": 0.06459808349609375, "max_margin_delta": 0.01898193359375, "next_token_flips": 1, "trajectory_changes": 1, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: mixed_batch {"max_abs": 0.03637218475341797, "max_margin_delta": 0.008832931518554688, "next_token_flips": 1, "trajectory_changes": 1, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: eviction_during_decode {"max_abs": 0.027466773986816406, "max_margin_delta": 0.012004852294921875, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 3, "min_top5_overlap": 0.8}
+  reported, not gated: cancel_id_reuse {"max_abs": 0.025045394897460938, "max_margin_delta": 0.010089874267578125, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 4, "min_top5_overlap": 0.8}
+  reported, not gated: after_eviction {"max_abs": 0.03567647933959961, "max_margin_delta": 0.011926651000976562, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 5, "min_top5_overlap": 0.8}
+  reported, not gated: shared_conversation {"max_abs": 0.020313739776611328, "max_margin_delta": 0.0086822509765625, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 1, "min_top5_overlap": 1.0}
+validate ok: 0 integration failures (margin/flips/trajectories reported, not gating)
+== calibrate
+calibration: {"prefill_ms_per_token": 0.20917762932787642, "prefill_rate_tok_per_ms": 4.780625936019886, "load_penalty_ms": 8.898198023631402, "uncached_range": [96, 1171], "prefill_points": 40, "queue_mean_ttft_ms": {"1": 27.56952770833333, "2": 41.094974000000015, "4": 61.98075691666667, "8": 92.08947653125, "12": 173.703219625, "16": 139.90185758333334}, "measured": "2026-12-23 12:54:52", "dry_run": true, "gpu0_name": null, "rule": "one worker, measured once, set before the matrix; no tuning after routing results"}
+calibration ok: -prefill-rate 4.781 -load-penalty 8.90 (value of a 996-token hit: 208 ms)
+== run
+B-w1-c8-ours-least-loaded-r0 ok ttft mean/p95 752.3184920126583 1222.2934160000002 tok/s 94.84497576795047 hit 0.2501113356856565
+B-w1-c8-upstream-least-loaded-r0 ok ttft mean/p95 211.72735394623658 820.4614170000002 tok/s 247.71807664698693 hit 0.7032643250368302
+B-w2-c16-ours-least-loaded-r0 ok ttft mean/p95 1077.5822485384617 1947.9398750000003 tok/s 128.07254085477467 hit 0.314865728654052
+B-w2-c16-upstream-least-loaded-r0 ok ttft mean/p95 416.6567061100479 1513.87625 tok/s 297.88845755340253 hit 0.626349463663643
+B-w1-c8-upstream-least-loaded-r1 ok ttft mean/p95 211.85467353551908 587.6928749999996 tok/s 244.03628928979944 hit 0.7091586295355319
+B-w1-c8-ours-least-loaded-r1 ok ttft mean/p95 738.1533514117648 1204.2975000000004 tok/s 95.67530063878083 hit 0.28712354451416333
+B-w2-c16-upstream-least-loaded-r1 ok ttft mean/p95 436.1525720980392 1614.532375 tok/s 277.9665667909222 hit 0.6149657878092256
+B-w2-c16-ours-least-loaded-r1 ok ttft mean/p95 1206.9624646509433 2028.0331250000004 tok/s 120.97374392770656 hit 0.24628566064464374
+B-w1-c8-ours-least-loaded-r2 ok ttft mean/p95 778.4285474303797 1229.009542 tok/s 92.32711978153196 hit 0.25074163662087534
+B-w1-c8-upstream-least-loaded-r2 ok ttft mean/p95 252.67230621875 853.2076250000005 tok/s 214.76768166094908 hit 0.6654410317821743
+B-w2-c16-ours-least-loaded-r2 ok ttft mean/p95 1097.310300491228 1955.5857920000008 tok/s 125.34448002408054 hit 0.2992539025721768
+B-w2-c16-upstream-least-loaded-r2 ok ttft mean/p95 396.0104257813953 1700.7787080000005 tok/s 298.8720495255931 hit 0.6469331259199785
+== summarize
+
+### Case B
+
+Primary: TTFT mean and p95. Secondary: TTFT p50, tok/s, prefix-hit rate. Medians over reps; every row reported, losses included.
+
+| workers | req/worker | system | policy | n | **TTFT mean** | **TTFT p95** | TTFT p50 | tok/s | hit rate | TPOT p50 | TPOT p95 | E2E p50 | E2E p95 | failures | mean vs RR | p95 vs RR |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8 | ours | least-loaded | 3 | 752.3 | 1222.3 | 921.4 | 95 | 25% | 22.87 | 29.14 | 1123 | 1815 | 0 | — | — |
+| 1 | 8 | upstream | least-loaded | 3 | 211.9 | 820.5 | 79.7 | 244 | 70% | 17.13 | 23.20 | 299 | 1010 | 0 | — | — |
+| 2 | 8 | ours | least-loaded | 3 | 1097.3 | 1955.6 | 1225.7 | 125 | 30% | 35.45 | 41.97 | 1412 | 2836 | 0 | — | — |
+| 2 | 8 | upstream | least-loaded | 3 | 416.7 | 1614.5 | 152.3 | 298 | 63% | 25.87 | 32.02 | 489 | 1947 | 0 | — | — |
+
+"vs RR": change against ours round-robin at the same workers and load; positive = slower (a loss).
+Hit rate: reused prompt tokens / prompt tokens (ours: gateway x_cluster.reused_tokens; llama-server: usage.prompt_tokens_details.cached_tokens, which includes prompts restored from its RAM cache).
+
+DRY RUN on one Mac (Metal, 135M model, 1 worker per case): functional check only, NOT performance.
+
+== pilot_verdict
+  ok   integration failures = 0
+  ok   all runs ok, 0 failed requests
+  FAIL ours scaling >= 1.7x
+  ok   client CPU < 70% of a core (each client process)
+  ok   gateway/dispatcher CPU < 70% of a core
+  ok   done within 60 min
+pilot: ours scaling 1.32x, llama-server 1.22x, 4 min -> NOT APPLICABLE (dry run: one Mac GPU shared by both workers)
+exit 0

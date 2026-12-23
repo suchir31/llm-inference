@@ -1,0 +1,60 @@
+{
+ "processes": [
+  {
+   "name": "ours0",
+   "pid": 15300,
+   "args": [
+    "/workspace/llm-inference/build-cuda/worker",
+    "--backend",
+    "llama",
+    "--model",
+    "/workspace/llm-inference/models/smollm2-1.7b-instruct-q4_k_m.gguf",
+    "--fingerprint",
+    "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33:smollm-chat-v1",
+    "--port",
+    "9201",
+    "--slots",
+    "8",
+    "--context",
+    "2048",
+    "--budget",
+    "128",
+    "--chunk",
+    "32",
+    "--retained",
+    "4",
+    "--gpu-layers",
+    "99"
+   ],
+   "env": {
+    "CUDA_VISIBLE_DEVICES": "0"
+   }
+  },
+  {
+   "name": "front",
+   "pid": 15322,
+   "args": [
+    "/workspace/llm-inference/build-cuda/gateway",
+    "-listen",
+    "127.0.0.1:8180",
+    "-workers",
+    "http://127.0.0.1:9201",
+    "-policy",
+    "least-loaded",
+    "-fingerprint",
+    "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33:smollm-chat-v1",
+    "-serving-config",
+    "c32-b128-w0",
+    "-worker-slots",
+    "8",
+    "-tenant-limit",
+    "8",
+    "-prefill-rate",
+    "14.1963",
+    "-load-penalty",
+    "11.505"
+   ],
+   "env": {}
+  }
+ ]
+}

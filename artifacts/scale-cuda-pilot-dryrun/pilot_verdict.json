@@ -1,0 +1,275 @@
+{
+ "checks": {
+  "integration failures = 0": true,
+  "all runs ok, 0 failed requests": true,
+  "ours scaling >= 1.7x": false,
+  "client CPU < 70% of a core (each client process)": true,
+  "gateway/dispatcher CPU < 70% of a core": true,
+  "done within 60 min": true
+ },
+ "ours_scaling": 1.321572165622676,
+ "upstream_scaling": 1.2206727877248298,
+ "elapsed_min": 3.515718714396159,
+ "reps": 3,
+ "median_tok_s": {
+  "ours-w1": 94.84497576795047,
+  "ours-w2": 125.34448002408054,
+  "upstream-w1": 244.03628928979944,
+  "upstream-w2": 297.88845755340253
+ },
+ "runs": {
+  "B-w1-c8-ours-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 94.84497576795047,
+   "ttft_mean": 752.3184920126583,
+   "ttft_p95": 1222.2934160000002,
+   "cache_hit_token_ratio": 0.2501113356856565,
+   "cpu_client_pct": 0.7715979913134093,
+   "cpu_client_total_pct": 1.410812920008524,
+   "cpu_client_processes": [
+    0.3100544666029774,
+    0.32916046209213723
+   ],
+   "cpu_front_pct": 0.9609420037279683,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.406455292,
+   "last_issue_s": 9.976993083953857,
+   "trace_exhausted": false,
+   "successes": 79,
+   "requests": 79
+  },
+  "B-w1-c8-upstream-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 247.71807664698693,
+   "ttft_mean": 211.72735394623658,
+   "ttft_p95": 820.4614170000002,
+   "cache_hit_token_ratio": 0.7032643250368302,
+   "cpu_client_pct": 0.7849778973701479,
+   "cpu_client_total_pct": 2.2019499134496185,
+   "cpu_client_processes": [
+    0.7822476930997742,
+    0.6347243229796965
+   ],
+   "cpu_front_pct": 1.3594876805401088,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.297996958999999,
+   "last_issue_s": 9.985553741455078,
+   "trace_exhausted": false,
+   "successes": 186,
+   "requests": 186
+  },
+  "B-w2-c16-ours-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 128.07254085477467,
+   "ttft_mean": 1077.5822485384617,
+   "ttft_p95": 1947.9398750000003,
+   "cache_hit_token_ratio": 0.314865728654052,
+   "cpu_client_pct": 1.4916459829291455,
+   "cpu_client_total_pct": 3.0611084522360867,
+   "cpu_client_processes": [
+    0.3974574115719688,
+    0.4117400537737973,
+    0.38188833155782154,
+    0.3783766724033534
+   ],
+   "cpu_front_pct": 2.0399365925622006,
+   "cpu_method": "getrusage+ps",
+   "load_s": 11.27486025,
+   "last_issue_s": 9.892139196395874,
+   "trace_exhausted": false,
+   "successes": 117,
+   "requests": 117
+  },
+  "B-w2-c16-upstream-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 297.88845755340253,
+   "ttft_mean": 416.6567061100479,
+   "ttft_p95": 1513.87625,
+   "cache_hit_token_ratio": 0.626349463663643,
+   "cpu_client_pct": 1.6651133233100814,
+   "cpu_client_total_pct": 4.776777707567437,
+   "cpu_client_processes": [
+    0.6366071693967689,
+    0.5920731376982898,
+    1.070283626558877,
+    0.8127004506034196
+   ],
+   "cpu_front_pct": 2.6413754856951948,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.221946916,
+   "last_issue_s": 9.970318078994751,
+   "trace_exhausted": false,
+   "successes": 209,
+   "requests": 209
+  },
+  "B-w1-c8-upstream-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 244.03628928979944,
+   "ttft_mean": 211.85467353551908,
+   "ttft_p95": 587.6928749999996,
+   "cache_hit_token_ratio": 0.7091586295355319,
+   "cpu_client_pct": 0.9079993412143261,
+   "cpu_client_total_pct": 2.3969966499238575,
+   "cpu_client_processes": [
+    0.6856972326686318,
+    0.9079993412143261
+   ],
+   "cpu_front_pct": 1.67485543719281,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.150129750000001,
+   "last_issue_s": 9.998502016067505,
+   "trace_exhausted": false,
+   "successes": 183,
+   "requests": 183
+  },
+  "B-w1-c8-ours-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 95.67530063878083,
+   "ttft_mean": 738.1533514117648,
+   "ttft_p95": 1204.2975000000004,
+   "cache_hit_token_ratio": 0.28712354451416333,
+   "cpu_client_pct": 0.8222929056822017,
+   "cpu_client_total_pct": 1.5650751066530961,
+   "cpu_client_processes": [
+    0.39126883172781035,
+    0.351513369243084
+   ],
+   "cpu_front_pct": 1.0109782007940338,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.880551125,
+   "last_issue_s": 9.73791217803955,
+   "trace_exhausted": false,
+   "successes": 85,
+   "requests": 85
+  },
+  "B-w2-c16-upstream-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 277.9665667909222,
+   "ttft_mean": 436.1525720980392,
+   "ttft_p95": 1614.532375,
+   "cache_hit_token_ratio": 0.6149657878092256,
+   "cpu_client_pct": 1.508773264902516,
+   "cpu_client_total_pct": 4.515338540727257,
+   "cpu_client_processes": [
+    0.8306828126089761,
+    0.8062026162140711,
+    0.7027817472325648,
+    0.666898099769129
+   ],
+   "cpu_front_pct": 2.6333674748613682,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.253031625,
+   "last_issue_s": 9.95090389251709,
+   "trace_exhausted": false,
+   "successes": 204,
+   "requests": 204
+  },
+  "B-w2-c16-ours-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 120.97374392770656,
+   "ttft_mean": 1206.9624646509433,
+   "ttft_p95": 2028.0331250000004,
+   "cache_hit_token_ratio": 0.24628566064464374,
+   "cpu_client_pct": 1.5290641993452385,
+   "cpu_client_total_pct": 2.923240271746659,
+   "cpu_client_processes": [
+    0.3273311413383587,
+    0.3823422659599688,
+    0.3179932348742487,
+    0.3665094302288441
+   ],
+   "cpu_front_pct": 1.8301625405099329,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.927991125,
+   "last_issue_s": 9.733259201049805,
+   "trace_exhausted": false,
+   "successes": 106,
+   "requests": 106
+  },
+  "B-w1-c8-ours-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 92.32711978153196,
+   "ttft_mean": 778.4285474303797,
+   "ttft_p95": 1229.009542,
+   "cache_hit_token_ratio": 0.25074163662087534,
+   "cpu_client_pct": 0.7419003239101396,
+   "cpu_client_total_pct": 1.3041796156660368,
+   "cpu_client_processes": [
+    0.2777359769073924,
+    0.2845433148485048
+   ],
+   "cpu_front_pct": 0.8418886302267352,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.690250083999999,
+   "last_issue_s": 9.987149000167847,
+   "trace_exhausted": false,
+   "successes": 79,
+   "requests": 79
+  },
+  "B-w1-c8-upstream-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 214.76768166094908,
+   "ttft_mean": 252.67230621875,
+   "ttft_p95": 853.2076250000005,
+   "cache_hit_token_ratio": 0.6654410317821743,
+   "cpu_client_pct": 0.8019765946735908,
+   "cpu_client_total_pct": 2.1028665201077694,
+   "cpu_client_processes": [
+    0.6158340623921721,
+    0.6850558630420065
+   ],
+   "cpu_front_pct": 1.2801374881212004,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.155159208,
+   "last_issue_s": 9.902779817581177,
+   "trace_exhausted": false,
+   "successes": 160,
+   "requests": 160
+  },
+  "B-w2-c16-ours-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 125.34448002408054,
+   "ttft_mean": 1097.310300491228,
+   "ttft_p95": 1955.5857920000008,
+   "cache_hit_token_ratio": 0.2992539025721768,
+   "cpu_client_pct": 1.6181576735734262,
+   "cpu_client_total_pct": 3.230034415398541,
+   "cpu_client_processes": [
+    0.388282065398711,
+    0.3809907940225788,
+    0.4190070551904044,
+    0.42359682721342046
+   ],
+   "cpu_front_pct": 2.1580111338435675,
+   "cpu_method": "getrusage+ps",
+   "load_s": 11.121351333,
+   "last_issue_s": 9.951197147369385,
+   "trace_exhausted": false,
+   "successes": 114,
+   "requests": 114
+  },
+  "B-w2-c16-upstream-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 298.8720495255931,
+   "ttft_mean": 396.0104257813953,
+   "ttft_p95": 1700.7787080000005,
+   "cache_hit_token_ratio": 0.6469331259199785,
+   "cpu_client_pct": 1.4585663293205353,
+   "cpu_client_total_pct": 4.286718779858508,
+   "cpu_client_processes": [
+    0.6266101346163381,
+    0.6607543586956219,
+    0.7058297354140819,
+    0.8349582218119305
+   ],
+   "cpu_front_pct": 2.485025036029876,
+   "cpu_method": "getrusage+ps",
+   "load_s": 10.462671250000001,
+   "last_issue_s": 9.989104747772217,
+   "trace_exhausted": false,
+   "successes": 215,
+   "requests": 215
+  }
+ },
+ "verdict": "NOT APPLICABLE (dry run: one Mac GPU shared by both workers)"
+}

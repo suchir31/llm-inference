@@ -1,36 +1,43 @@
-# GPU pilot on RunPod (written 2026-12-23; not run)
+# GPU runs on RunPod (written 2026-12-23; updated after the RTX 4090 pilot)
 
-Two steps on different days:
+**Done:** 2026-12-23, 2x RTX 4090 pod, 2-GPU pilot. Recorded result: **FAIL** (client CPU 76.9% of
+one core; rule < 70%). See [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md).
 
-1. **Today: a small pod (1x or 2x L4) to find and fix problems.** Budget $5. With 2 GPUs: the
-   2-GPU pilot, unchanged. With 1 GPU: a **CUDA smoke test** only (validation plus a short
-   one-worker run). It is not a pilot pass and says nothing about scaling.
-2. **Another day: one 4x L4 pod for the full matrix**, only with the user's OK.
+**Next, only with the user's OK:** one 4-GPU pod. First the pilot again on 2 of its 4 GPUs, with the
+new measurement settings. Then the full matrix on all 4, only after a pilot PASS and a second OK.
+Time and cost: see the end of this page.
 
 The user creates, stops and deletes pods. Never push; the code travels as a local bundle. No
-engine or gateway code, threshold or pass rule changes on the pod; if a setup or bench script
-breaks, only that script is fixed, the diff is shown and recorded.
+engine or gateway code, threshold or pass rule changes on the pod. If a setup or bench script
+breaks, fix only that script, show the diff and record it.
+
+## Measurement settings (fixed 2026-12-23, before any new run)
+
+Every run: 60 s of steady closed-loop load, 3 repetitions (pilot and matrix), the same settings for
+ours and llama-server. The client runs as `ceil(concurrency/4)` processes. CPU is read from
+`/proc/<pid>/stat` over the load period only. The 70% limit applies to each client process; the
+total is reported. Pilot scaling uses the median of the 3 reps. Details:
+[GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md#measurement-settings-for-the-next-gpu-run-written-2026-12-23-before-any-new-run).
 
 ## Console settings (one pod, Secure Cloud, On-Demand)
 
-| Setting | 2x L4 (pilot) | 1x L4 (smoke test) |
-|---|---|---|
-| Cloud / pricing | Secure Cloud, On-Demand (not Spot/interruptible) | same |
-| GPU | 2x NVIDIA L4 24 GB | 1x NVIDIA L4 24 GB |
-| Image (template) | a RunPod PyTorch image with the CUDA **devel** toolkit (`nvcc`), for example `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` | same |
-| Container disk | 30 GB (system packages; wiped when the pod stops) | 30 GB |
-| Volume disk, mounted at `/workspace` | 40 GB (code, builds ~5 GB, model 1.1 GB, results; kept when the pod stops) | 40 GB |
-| Minimum vCPUs | 16 (2 workers x 4 threads, gateway, client, builds) | 8 |
-| Minimum RAM | 32 GB available to the pod (pilot preflight checks it, container limit included) | 16 GB |
-| Ports | TCP 22 only ("SSH over exposed TCP"); no HTTP ports | same |
-| Environment variables | none | none |
+| Setting | 4-GPU pod (pilot, then full matrix) |
+|---|---|
+| Cloud / pricing | Secure Cloud, On-Demand (not Spot/interruptible) |
+| GPU | 4x of **one** model, used for both the pilot and the matrix (the calibration is per GPU model). RTX 4090 matches the 2026-12-23 pilot; L4 matches the original plan |
+| Image (template) | a RunPod PyTorch image with the CUDA **devel** toolkit (`nvcc`), for example `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04` (the 2026-12-23 image worked with CUDA 13.2) |
+| Container disk | 30 GB (system packages; **wiped when the pod stops**) |
+| **Volume disk, mounted at `/workspace`** | **60 GB, required.** Holds code, builds (~5 GB), model (1.1 GB), traces and results; kept when the pod stops. The 2026-12-23 pod had **no** volume disk, so a stop wiped everything not yet copied |
+| Minimum vCPUs | **32** (4 workers or llama-servers × 4 threads, up to 8 client processes, gateway, builds). 2026-12-23 pod: 35 |
+| Minimum RAM | **64 GB** available to the pod (the full-run preflight checks it, container limit included; llama-server may hold 8 GiB of prompt cache each) |
+| Ports | TCP 22 only ("SSH over exposed TCP"); no HTTP ports |
+| Environment variables | none |
 
-The vCPU and RAM shown on the GPU card are what the pod gets. Check the hourly price on the card
-before deploying: the whole step must stay under $5, and the auto-stop below caps run time at
-150 minutes, so the card price must be at most about **$1.80/hour** (leaves room for disk).
+The vCPU and RAM shown on the GPU card are what the pod gets. Read the hourly price on the card
+before deploying. The plan below needs about 4 hours plus margin.
 
 **SSH over exposed TCP:** add your SSH public key under Settings -> SSH Public Keys before
-deploying; in the template, keep TCP port 22 exposed. After the pod starts, Connect -> "SSH over
+deploying, and keep TCP port 22 exposed in the template. After the pod starts, Connect -> "SSH over
 exposed TCP" shows a command like `ssh root@<IP> -p <PORT> -i ~/.ssh/id_ed25519`. Use that one,
 not the proxied "basic SSH", because `scp` needs the direct TCP connection.
 
@@ -42,20 +49,34 @@ POD='root@<IP>'; PORT=<PORT>; KEY=~/.ssh/id_ed25519
 BUNDLE=dist/llm-inference-gpu-<commit>.tar.gz; shasum -a 256 "$BUNDLE"
 ```
 
-## Step 4: auto-stop that survives disconnects
+## Step 4: manual stop plan (no auto-stop)
 
-On the pod, first find the stop command this runpodctl version accepts and check that it can
-reach the API (read-only), then arm the timer. If runpodctl is missing or cannot reach the API,
-stop here and stop the pod from the console.
+On 2026-12-23, `runpodctl` 1.14.15 inside the pod answered **Unauthorized** to `runpodctl get pod`.
+That happened with the pod's own injected key, both from the environment and after
+`runpodctl config --apiKey`. A timer that calls `runpodctl stop pod` would therefore fail silently.
+**The plan is a manual stop from the console by the user.** Do not ask the user for an API key.
+
+Before the pod is created, write down:
+
+1. **Start time** (when the pod shows Running).
+2. **Hard deadline** = start + the approved hours, for example start + 4.5 h for the plan below. The
+   user sets an alarm for 15 minutes before it.
+3. **Checkpoints.** Results are copied to the Mac (Step 8 command) after setup, after validate,
+   after the pilot verdict, and about every 30 minutes during the matrix.
+4. **Stop rule.** When the work is done, or at the deadline minus 15 minutes (whichever comes
+   first), copy the results one last time, then tell the user plainly: **"STOP THE POD NOW"**. A run
+   that cannot finish by then is abandoned, not squeezed in. `scale_cuda.py run --resume` can
+   continue the matrix on a later start, because results live on `/workspace`.
+5. If SSH stops answering, the user stops the pod from the console. Results already on `/workspace`
+   are kept; copy them after a restart. A stopped pod restarts on the same machine, and its GPUs
+   may be taken in the meantime.
+
+Read-only check, for the record only (the plan does not depend on it):
 
 ```sh
-command -v runpodctl && runpodctl version; echo "pod: $RUNPOD_POD_ID"
-runpodctl --help | sed -n 1,40p            # 'pod stop' (newer) or 'stop pod' (older)
-runpodctl get pod "$RUNPOD_POD_ID" || runpodctl pod get "$RUNPOD_POD_ID"   # must print this pod
-STOP='runpodctl stop pod'                  # or 'runpodctl pod stop', whichever --help lists
-setsid nohup bash -c "sleep 150m; $STOP $RUNPOD_POD_ID" > /workspace/autostop.log 2>&1 < /dev/null &
-echo $! > /workspace/autostop.pid; date -u > /workspace/autostop.armed
-ps -o pid,etime,args -p "$(cat /workspace/autostop.pid)"   # must show 'sleep 150m' parent
+command -v runpodctl && runpodctl version
+POD_ID=$(tr '\0' '\n' < /proc/1/environ | sed -n 's/^RUNPOD_POD_ID=//p'); echo "pod: $POD_ID"  # ssh sessions lack RUNPOD_*
+runpodctl get pod "$POD_ID" >/dev/null 2>&1 && echo "API ok" || echo "API not usable: manual stop only"
 ```
 
 Stopping a pod keeps `/workspace` (billed as stopped-pod storage) and wipes the container disk.
@@ -69,11 +90,12 @@ nvcc --version | tail -2                   # CUDA toolkit
 nproc; cat /sys/fs/cgroup/cpu.max 2>/dev/null || cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us
 free -g; cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes
 df -h /workspace /
+mountpoint /workspace || df -P /workspace / | awk 'NR>1{print $1, $6}'  # /workspace must be its own volume
 ```
 
-Stop (and stop the pod) unless: GPUs are L4 with >= 16 GB each and the expected count, CUDA 12
-toolkit present, vCPUs and RAM (container limits) at least the table's minimum, >= 20 GB free on
-`/workspace`.
+Stop (and stop the pod) unless: 4 GPUs of the chosen model with >= 16 GB each, a CUDA 12 or 13
+toolkit present, vCPUs and RAM (container limits) at least the table's minimum, `/workspace` on
+its own volume (not the container disk) with >= 30 GB free.
 
 ## Step 6: copy the bundle and set up
 
@@ -93,7 +115,7 @@ scripts/setup_cuda_host.sh 2>&1 | tee /workspace/setup-console.log
 Setup prints the container's real CPU and RAM limits and installs Go and, if needed, CMake under
 `/workspace/llm-inference/.tools`. Everything the runs write stays under `/workspace/llm-inference`.
 
-## Step 7a: 2 GPUs, the pilot, unchanged
+## Step 7a: the pilot (2 of the 4 GPUs)
 
 ```sh
 tmux new -d -s pilot 'cd /workspace/llm-inference && source .tools/env.sh && python3 bench/scale_cuda.py pilot 2>&1 | tee /workspace/pilot-console.log'
@@ -102,10 +124,21 @@ tmux attach -t pilot      # detach: Ctrl-b d
 
 Results: `/workspace/llm-inference/artifacts/scale-cuda-pilot/` (`pilot_verdict.json`). Pass rule as
 fixed on 2026-12-22 (`bench/scale_cuda.py`, `pilot_verdict`): 0 adapter-vs-direct integration
-failures, all 4 runs ok with 0 failed requests, ours 2-worker tok/s >= 1.7x 1-worker, client and
-gateway each < 70% of one core, within 60 minutes.
+failures, all runs ok with 0 failed requests (now 4 cells x 3 reps = 12 runs), ours 2-worker tok/s
+>= 1.7x 1-worker (median of the reps), each client process and the gateway < 70% of one core,
+within 60 minutes. Expected time: about 8 minutes of setup stages plus 12 runs x 2 min, about 32 min.
 
-## Step 7b: 1 GPU, CUDA smoke test (not a pilot pass)
+## Step 7c: the full matrix (only after a pilot PASS and the user's OK)
+
+```sh
+tmux new -d -s full 'cd /workspace/llm-inference && source .tools/env.sh && python3 bench/scale_cuda.py all 2>&1 | tee /workspace/full-console.log'
+```
+
+It adopts the pilot's calibration (same pod, same GPU model) and counts the pilot's GPU-hours
+against the 16 GPU-hour guard. It stops before any run that would cross the guard. Copy results
+every ~30 minutes (Step 8).
+
+## Step 7b (only on a 1-GPU pod): CUDA smoke test, not a pilot pass
 
 Build, model and the exact validation stage the pilot uses (`validate` runs `serving_validation`
 on GPU 0 with `p02-heldout.json 99 0 32 128 0 4`):
@@ -148,29 +181,45 @@ pkill -f build-cuda/gateway; pkill -f build-cuda/worker
 
 Report it as "CUDA smoke test": validation result, requests ok / 40, tok/s, TTFT. No scaling claim.
 
-## Step 8-10: results, then stop the pod
+## Step 8-10: results at each checkpoint, then stop the pod
 
-On the Mac (copies results, logs and any script fix):
+On the Mac (copies results, logs and any script fix; run at every checkpoint of Step 4):
 
 ```sh
 mkdir -p artifacts/runpod-$(date +%Y%m%d)
-ssh -p "$PORT" -i "$KEY" "$POD" 'cd /workspace && tar czf - *.log autostop.* llm-inference/artifacts llm-inference/bench llm-inference/scripts' \
+ssh -p "$PORT" -i "$KEY" "$POD" 'cd /workspace && tar czf - --exclude="*/traces/*" *.log llm-inference/artifacts llm-inference/bench llm-inference/scripts' \
   | tar xzf - -C artifacts/runpod-$(date +%Y%m%d)
 ```
 
-Check that the copied JSON files parse and the logs open, then stop the pod from the console (or
-`runpodctl stop pod <id>` from the pod) and confirm its status is Stopped. **Do not delete it**
-until the user says so. A stopped pod still bills its `/workspace` volume until deleted.
+Check that the copied JSON files parse and the logs open. Then say **"STOP THE POD NOW"**; the user
+stops the pod from the console and confirms its status is Stopped. **Do not delete it** until the
+user says so. A stopped pod still bills its `/workspace` volume until deleted.
 
 ## Afterwards, on the Mac
 
-Commit any script fixes on the docs branch, rerun `python3 -m unittest discover -s tests/unit`,
-the integration tests and the Metal dry run (`python3 bench/scale_cuda.py pilot --dry-run`), and
-rebuild the bundle for the 4-GPU pod.
+Commit any script fixes on the branch. Rerun `python3 -m unittest discover -s tests/unit`, the
+integration tests and the Metal dry run (`python3 bench/scale_cuda.py pilot --dry-run`).
 
-## 4x L4 pod (another day, with the user's OK)
+## Time and cost: one 4-GPU pod, pilot then full matrix
 
-Same settings with 4x L4, **>= 32 vCPUs and >= 64 GB RAM** (preflight checks 64 GB, container limit
-included), volume 60 GB. Run the pilot first on 2 of the 4 GPUs (`scale_cuda.py pilot`), then
-`scale_cuda.py all` only after its PASS and the user's OK; set the auto-stop to cover about 4 hours
-(the script's 16 GPU-hour guard is 4 hours on 4 GPUs).
+From `scale_cuda.py estimate` with the new settings (per run: 50 s start/stop overhead + 60 s load +
+10 s drain = 2 min) and the 2026-12-23 pod timings (setup under 1 min, pilot stages before the runs about
+6–8 min):
+
+| Phase | Runs | Time |
+|---|---|---|
+| Connect, copy bundle, setup, model download | — | ~10 min |
+| Pilot: preflight, build, validate, calibrate | — | ~8 min |
+| Pilot runs (Case B, 1 vs 2 workers, ours + llama-server, 3 reps) | 12 | 24 min |
+| Full matrix: estimate, preflight, incremental build, validate (calibration adopted) | — | ~9 min |
+| Full matrix runs (B: 72, A: 12; 3 reps) | 84 | 2.8 h |
+| Copies and margin | — | ~15 min |
+| **Total** | 96 | **≈ 3.9 h** (pilot alone ≈ 45 min including setup) |
+
+GPU-hours (all 4 GPUs billed throughout): ≈ 15.6 for everything. The script's guard counts the pilot
+(≈ 2.1 GPU-h from its preflight) plus the matrix (4 × 2.95 h ≈ 11.8 GPU-h) = 13.9 of 16.
+
+Cost = card price per hour × hours. At the 2026-12-23 RTX 4090 rate ($1.80/h for 2 GPUs, so ≈ $3.60/h for
+4): about **$14 for 3.9 h**, **$16.20 at a 4.5 h hard deadline**, plus the volume disk. For L4 or
+another GPU, use the card's price. If the pilot fails, stop after it: about 45 min, ≈ $2.70 at the
+4090 rate.

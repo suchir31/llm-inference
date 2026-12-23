@@ -1,0 +1,57 @@
+== estimate
+case B: 4 runs, 0.10 h
+runs: 4 (1 reps, 200 requests each); run time 0.10 h + setup 0.9 h = wall 1.00 h
+GPU-hours on one 2-GPU host (all 2 billed throughout): 2.0 (budget 2.0)
+assumptions: 50 s overhead per run; requests/s per worker B: {4: 2.5, 8: 4.0}
+== preflight
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100  1124  100  1124    0     0  10045      0 --:--:-- --:--:-- --:--:-- 10126
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  5 1006M    5 56.1M    0     0  45.7M      0  0:00:22  0:00:01  0:00:21 56.3M 12 1006M   12  125M    0     0  56.3M      0  0:00:17  0:00:02  0:00:15 62.8M 19 1006M   19  198M    0     0  61.6M      0  0:00:16  0:00:03  0:00:13 66.3M 30 1006M   30  307M    0     0  72.6M      0  0:00:13  0:00:04  0:00:09 76.8M 35 1006M   35  358M    0     0  68.5M      0  0:00:14  0:00:05  0:00:09 71.6M 41 1006M   41  414M    0     0  66.5M      0  0:00:15  0:00:06  0:00:09 71.7M 46 1006M   46  463M    0     0  64.0M      0  0:00:15  0:00:07  0:00:08 67.5M 51 1006M   51  517M    0     0  62.8M      0  0:00:16  0:00:08  0:00:08 63.6M 57 1006M   57  576M    0     0  62.5M      0  0:00:16  0:00:09  0:00:07 53.9M 63 1006M   63  642M    0     0  62.8M      0  0:00:16  0:00:10  0:00:06 56.8M 70 1006M   70  705M    0     0  62.7M      0  0:00:16  0:00:11  0:00:05 58.0M 75 1006M   75  762M    0     0  62.3M      0  0:00:16  0:00:12  0:00:04 59.9M 81 1006M   81  822M    0     0  62.1M      0  0:00:16  0:00:13  0:00:03 61.0M 86 1006M   86  873M    0     0  61.3M      0  0:00:16  0:00:14  0:00:02 59.2M 98 1006M   98  989M    0     0  64.9M      0  0:00:15  0:00:15 --:--:-- 69.4M100 1006M  100 1006M    0     0  65.5M      0  0:00:15  0:00:15 --:--:-- 73.0M
+preflight ok ['0, NVIDIA GeForce RTX 4090, 24564 MiB, 595.112.13', '1, NVIDIA GeForce RTX 4090, 24564 MiB, 595.112.13']
+== build
+build ok
+== validate
+validate: {"integration_comparisons": 2961, "integration_failures": 0, "retained": 4, "exit": 1}
+  reported, not gated: full_prefix_hit {"max_abs": 0.7828464508056641, "max_margin_delta": 0.55487060546875, "next_token_flips": 1, "trajectory_changes": 1, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: cross_tenant_miss {"max_abs": 0.8224663734436035, "max_margin_delta": 0.4481658935546875, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 4, "min_top5_overlap": 0.8}
+  reported, not gated: fixed_chunk16 {"max_abs": 0.7891654968261719, "max_margin_delta": 0.36492347717285156, "next_token_flips": 3, "trajectory_changes": 3, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: mixed_batch {"max_abs": 0.8027126789093018, "max_margin_delta": 0.5440406799316406, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 6, "min_top5_overlap": 0.8}
+  reported, not gated: eviction_during_decode {"max_abs": 0.8283119201660156, "max_margin_delta": 0.29282665252685547, "next_token_flips": 1, "trajectory_changes": 1, "strict_failures": 3, "min_top5_overlap": 0.8}
+  reported, not gated: cancel_id_reuse {"max_abs": 0.80914306640625, "max_margin_delta": 0.4547405242919922, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 4, "min_top5_overlap": 0.8}
+  reported, not gated: after_eviction {"max_abs": 0.7400610446929932, "max_margin_delta": 0.36603355407714844, "next_token_flips": 3, "trajectory_changes": 3, "strict_failures": 5, "min_top5_overlap": 0.8}
+  reported, not gated: shared_conversation {"max_abs": 0.41052961349487305, "max_margin_delta": 0.014515876770019531, "next_token_flips": 1, "trajectory_changes": 1, "strict_failures": 1, "min_top5_overlap": 1.0}
+validate ok: 0 integration failures (margin/flips/trajectories reported, not gating)
+== calibrate
+calibration: {"prefill_ms_per_token": 0.07044107931071002, "prefill_rate_tok_per_ms": 14.196261752167073, "load_penalty_ms": 11.505399812645566, "uncached_range": [96, 1175], "prefill_points": 160, "queue_mean_ttft_ms": {"1": 47.6523468241794, "2": 48.85479377602072, "4": 56.12130317119105, "8": 74.10962944898831, "12": 129.71554972803764, "16": 234.31830776722305}, "measured": "2026-12-23 17:24:28", "dry_run": false, "gpu0_name": "NVIDIA GeForce RTX 4090", "rule": "one worker, measured once, set before the matrix; no tuning after routing results"}
+calibration ok: -prefill-rate 14.196 -load-penalty 11.51 (value of a 996-token hit: 70 ms)
+== run
+B-w1-c8-ours-least-loaded-r0 ok ttft mean/p95 387.980069827172 630.0968040013686 tok/s 146.1826203218067 hit 0.2965408153148687
+B-w1-c8-upstream-least-loaded-r0 ok ttft mean/p95 767.4604621453909 2872.8789140004665 tok/s 57.88300517003918 hit 0.7221025497742246
+B-w2-c16-ours-least-loaded-r0 ok ttft mean/p95 409.5229741273215 755.6511509465054 tok/s 274.9405297843255 hit 0.3010112572216564
+B-w2-c16-upstream-least-loaded-r0 ok ttft mean/p95 817.7372214931529 2583.868922898546 tok/s 130.41840328245388 hit 0.6134059179277339
+== summarize
+
+### Case B
+
+Primary: TTFT mean and p95. Secondary: TTFT p50, tok/s, prefix-hit rate. Medians over reps; every row reported, losses included.
+
+| workers | req/worker | system | policy | n | **TTFT mean** | **TTFT p95** | TTFT p50 | tok/s | hit rate | TPOT p50 | TPOT p95 | E2E p50 | E2E p95 | failures | mean vs RR | p95 vs RR |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8 | ours | least-loaded | 1 | 388.0 | 630.1 | 524.7 | 146 | 30% | 10.92 | 12.18 | 617 | 733 | 0 | — | — |
+| 1 | 8 | upstream | least-loaded | 1 | 767.5 | 2872.9 | 404.0 | 58 | 72% | 53.48 | 115.55 | 1102 | 3275 | 0 | — | — |
+| 2 | 8 | ours | least-loaded | 1 | 409.5 | 755.7 | 519.9 | 275 | 30% | 10.68 | 11.97 | 619 | 844 | 0 | — | — |
+| 2 | 8 | upstream | least-loaded | 1 | 817.7 | 2583.9 | 383.9 | 130 | 61% | 28.64 | 93.10 | 805 | 3482 | 0 | — | — |
+
+"vs RR": change against ours round-robin at the same workers and load; positive = slower (a loss).
+Hit rate: reused prompt tokens / prompt tokens (ours: gateway x_cluster.reused_tokens; llama-server: usage.prompt_tokens_details.cached_tokens, which includes prompts restored from its RAM cache).
+
+== pilot_verdict
+  ok   integration failures = 0
+  ok   all runs ok, 0 failed requests
+  ok   ours scaling >= 1.7x
+  FAIL client CPU < 70% of a core
+  ok   gateway/dispatcher CPU < 70% of a core
+  ok   done within 60 min
+pilot: ours scaling 1.88x, llama-server 2.25x, 11 min -> FAIL
+PILOT_EXIT=0

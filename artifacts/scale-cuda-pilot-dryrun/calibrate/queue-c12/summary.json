@@ -1,0 +1,27 @@
+{
+  "requests": 48,
+  "successes": 48,
+  "failures": 0,
+  "elapsed_s": 1.376675542,
+  "requests_per_s": 34.86660330310422,
+  "output_tokens_per_s": 514.2823987207873,
+  "ttft_mean_ms": 173.703219625,
+  "ttft_p50_ms": 184.92804100000004,
+  "ttft_p95_ms": 248.72,
+  "ttft_p99_ms": 273.666459,
+  "tpot_p50_ms": 10.610522838709675,
+  "tpot_p99_ms": 13.327937500000012,
+  "queue_p50_ms": 125.180541,
+  "reused_tokens": 47790,
+  "cache_hit_token_ratio": 0.9099390708301599,
+  "rejection_rate": 0.0,
+  "deadline_misses": 0,
+  "interrupted_streams": 0,
+  "goodput_requests_per_s": 34.86660330310422,
+  "goodput_targets_ms": {
+    "ttft": 1000,
+    "tpot": 100
+  },
+  "p99_warning": "unstable: fewer than 1000 successful samples",
+  "peak_process_rss_kib": null
+}

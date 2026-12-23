@@ -20,9 +20,9 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 | Gateway limits + fake pacing | ✅ Merged into main (2026-12-22, `2c869cb`). `-max-active` (default workers × slots), `-max-queue`, `-tenant-limit`; worker HTTP pool scales with slots; `--tick-ms` on a fixed clock. Free bottleneck test **PASS**: 4 workers 91.3% of ideal at 500 tok/s (was 59.4%), TTFT p95 46 ms (was 2,553 ms). Only P1 load-stage concurrency-32 runs were affected | `artifacts/bottleneck/`, [P1 report](PHASE2_P1_REPORT.md) |
 | Retained prompts | `--retained` flag, **default 4**; R = 8 **not accepted, cause not established** (margin change 0.0228 > 0.018982 in 3 scenarios). **All Mac results: 4 retained** | [RETAINED_PROMPTS.md](RETAINED_PROMPTS.md) |
 | Routing workload (GPU plan, R = 4) | 📝 Plan + Mac dry run; nothing rented. Gate passed (prefix-load +22/+41 pt over RR) with tenant = group (confirmed); llama-server at its default `--cache-ram 8192` (confirmed; earlier runs: 0); routing calibrated once on one worker before the matrix; hotspot simulation; 84 runs, est. 12.1 GPU-h (guard 16); host >= 64 GB RAM | [ROUTING_WORKLOAD_PLAN.md](ROUTING_WORKLOAD_PLAN.md) |
-| GPU pilot + host setup | ✅ Ready, dry-run on Mac; nothing rented. `scale_cuda.py pilot` (2 GPUs, PASS rule fixed), `scripts/make_gpu_bundle.sh`, `scripts/setup_cuda_host.sh` | [GPU_RUNBOOK.md](GPU_RUNBOOK.md), step-by-step [GPU_PILOT_RUNBOOK.md](GPU_PILOT_RUNBOOK.md) (not run) |
+| GPU pilot + host setup | ❌ **RTX 4090 pilot FAIL** (RunPod, 2x RTX 4090, 2026-12-23, ~29 min, ~$0.90): client CPU 76.9% of one core in the 2-worker ours run (rule < 70%, unchanged); validate 0/2,961 integration failures, 800/800 requests ok, ours scaling 1.88x (llama-server 2.25x), 11.1 min. Limits: 6.5–35 s runs, 1 rep, whole-process CPU window, 1 s `ps` resolution for the gateway, RTX 4090 not L4. New measurement settings written before any rerun (60 s load, 3 reps, multi-process client, per-process CPU from `/proc`), branch `measure/client-cpu` | [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md), [GPU_PILOT_RUNBOOK_RUNPOD.md](GPU_PILOT_RUNBOOK_RUNPOD.md), `artifacts/runpod-rtx4090-20261223/` |
 | Merge (2026-12-22) | ✅ `fix/gateway-limits-pacing` merged into main before the overnight soak; gate 4w@500 tok/s 91.4/91.2/91.3% (median 91.3%); all suites pass except the known M1 | `artifacts/bottleneck-merge-gate/`, `artifacts/merge-tests/` |
-| CUDA scaling test | 🟡 Prepared, **not run** (needs approval to rent GPUs); local Metal dry run passes all stages | `bench/scale_cuda.py`, `artifacts/scale-cuda-dryrun/` |
+| CUDA scaling test | 🟡 Full matrix **not run** (needs approval for a 4-GPU pod). 2-GPU pilot ran once on RTX 4090 (FAIL, above); local Metal dry run passes all stages with the new settings | `bench/scale_cuda.py`, `artifacts/scale-cuda-pilot-dryrun/` |
 | P7 final report | ⏳ Not started | |
 | Release (M4) | ❌ Not release-ready | |
 
@@ -40,7 +40,8 @@ The overnight soak passed its acceptance checks (`check.json` "pass": true):
 at most +5.5%, final drain to 0 active/queued. Caveat: host memory pressure was
 "warning" in 191 of 214 windows and swap peaked at 17.4 GB, mostly from other
 applications; this is reliability evidence, not a controlled performance result.
-CUDA and multi-host measurements remain unexecuted; M1 still fails and release
+The CUDA full matrix and multi-host measurements remain unexecuted. One 2-GPU CUDA pilot ran
+on RTX 4090 (2026-12-23) and is recorded as FAIL on client CPU. M1 still fails and release
 is blocked.
 
 ### Verification counts (2026-12-22)
@@ -121,7 +122,7 @@ Single host; no authenticated multitenancy, TLS, etcd, KV replication, request d
 
 ## Disposition
 
-M0 operational feasibility is demonstrated on CPU and Metal. M1 has substantial working functionality but its strict real-model numerical gate is not passed. M2/M3 have tested implementations and reduced evaluation campaigns. M4 is not release-ready. No PR or patch was submitted. No paid GPU was provisioned or used; all runs were local. Raw evidence is archived under artifacts/.
+M0 operational feasibility is demonstrated on CPU and Metal. M1 has substantial working functionality but its strict real-model numerical gate is not passed. M2/M3 have tested implementations and reduced evaluation campaigns. M4 is not release-ready. No PR or patch was submitted. One paid GPU pod was used once (RunPod, 2x RTX 4090, 2026-12-23, ~$0.90) for the 2-GPU pilot, recorded as FAIL; all other runs were local. Raw evidence is archived under artifacts/.
 
 ## History (newest first)
 

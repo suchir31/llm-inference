@@ -1,0 +1,97 @@
+{
+ "processes": [
+  {
+   "name": "upstream0",
+   "pid": 1464,
+   "args": [
+    "/Users/suchir/Documents/projects/llm-inference/build-baseline-metal/bin/llama-server",
+    "-m",
+    "/Users/suchir/Documents/projects/llm-inference/models/model.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "9301",
+    "--alias",
+    "cluster-model",
+    "-np",
+    "8",
+    "-c",
+    "16384",
+    "--kv-unified",
+    "--kv-unified-per-slot",
+    "2048",
+    "-b",
+    "128",
+    "-ub",
+    "128",
+    "-t",
+    "4",
+    "-tb",
+    "4",
+    "-ngl",
+    "99",
+    "--cache-ram",
+    "8192",
+    "--no-context-shift"
+   ],
+   "env": {
+    "CUDA_VISIBLE_DEVICES": "0"
+   }
+  },
+  {
+   "name": "upstream1",
+   "pid": 1465,
+   "args": [
+    "/Users/suchir/Documents/projects/llm-inference/build-baseline-metal/bin/llama-server",
+    "-m",
+    "/Users/suchir/Documents/projects/llm-inference/models/model.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "9302",
+    "--alias",
+    "cluster-model",
+    "-np",
+    "8",
+    "-c",
+    "16384",
+    "--kv-unified",
+    "--kv-unified-per-slot",
+    "2048",
+    "-b",
+    "128",
+    "-ub",
+    "128",
+    "-t",
+    "4",
+    "-tb",
+    "4",
+    "-ngl",
+    "99",
+    "--cache-ram",
+    "8192",
+    "--no-context-shift"
+   ],
+   "env": {
+    "CUDA_VISIBLE_DEVICES": "1"
+   }
+  },
+  {
+   "name": "front",
+   "pid": 1466,
+   "args": [
+    "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "bench/dispatch.py",
+    "--urls",
+    "http://127.0.0.1:9301,http://127.0.0.1:9302",
+    "--policy",
+    "least-loaded",
+    "--listen",
+    "127.0.0.1:8190",
+    "--log",
+    "/Users/suchir/Documents/projects/llm-inference/artifacts/scale-cuda-pilot-dryrun/runs/B-w2-c16-upstream-least-loaded-r0/dispatch.jsonl"
+   ],
+   "env": {}
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "checks": {
+  "integration failures = 0": true,
+  "all runs ok, 0 failed requests": true,
+  "ours scaling >= 1.7x": true,
+  "client CPU < 70% of a core": false,
+  "gateway/dispatcher CPU < 70% of a core": true,
+  "done within 60 min": true
+ },
+ "ours_scaling": 1.8808017613795054,
+ "upstream_scaling": 2.253138082574188,
+ "elapsed_min": 11.056225522359211,
+ "runs": {
+  "B-w1-c8-ours-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 146.1826203218067,
+   "ttft_mean": 387.980069827172,
+   "ttft_p95": 630.0968040013686,
+   "cache_hit_token_ratio": 0.2965408153148687,
+   "cpu_client_pct": 20.060810845550513,
+   "cpu_front_pct": 8.024908551563838,
+   "successes": 200,
+   "requests": 200
+  },
+  "B-w1-c8-upstream-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 57.88300517003918,
+   "ttft_mean": 767.4604621453909,
+   "ttft_p95": 2872.8789140004665,
+   "cache_hit_token_ratio": 0.7221025497742246,
+   "cpu_client_pct": 10.757210301865072,
+   "cpu_front_pct": 0.0,
+   "successes": 200,
+   "requests": 200
+  },
+  "B-w2-c16-ours-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 274.9405297843255,
+   "ttft_mean": 409.5229741273215,
+   "ttft_p95": 755.6511509465054,
+   "cache_hit_token_ratio": 0.3010112572216564,
+   "cpu_client_pct": 76.89400242340665,
+   "cpu_front_pct": 0.0,
+   "successes": 200,
+   "requests": 200
+  },
+  "B-w2-c16-upstream-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 130.41840328245388,
+   "ttft_mean": 817.7372214931529,
+   "ttft_p95": 2583.868922898546,
+   "cache_hit_token_ratio": 0.6134059179277339,
+   "cpu_client_pct": 48.26405702790821,
+   "cpu_front_pct": 0.0,
+   "successes": 200,
+   "requests": 200
+  }
+ },
+ "verdict": "FAIL"
+}

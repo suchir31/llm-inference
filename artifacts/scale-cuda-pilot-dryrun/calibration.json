@@ -1,0 +1,22 @@
+{
+ "prefill_ms_per_token": 0.20917762932787642,
+ "prefill_rate_tok_per_ms": 4.780625936019886,
+ "load_penalty_ms": 8.898198023631402,
+ "uncached_range": [
+  96,
+  1171
+ ],
+ "prefill_points": 40,
+ "queue_mean_ttft_ms": {
+  "1": 27.56952770833333,
+  "2": 41.094974000000015,
+  "4": 61.98075691666667,
+  "8": 92.08947653125,
+  "12": 173.703219625,
+  "16": 139.90185758333334
+ },
+ "measured": "2026-12-23 12:54:52",
+ "dry_run": true,
+ "gpu0_name": null,
+ "rule": "one worker, measured once, set before the matrix; no tuning after routing results"
+}
