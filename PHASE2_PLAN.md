@@ -9,7 +9,10 @@ and its reduced campaign completed; the older awaiting-approval and not-started
 statements below describe earlier sessions. The P6 overnight soak passed
 (2026-12-22 23:01:59 to 2026-12-23 06:02:29, 64,200 requests, 0 failures;
 host memory pressure "warning" in 191 of 214 windows, swap peak 17.4 GB);
-multi-host was not executed. P7 final reporting and CUDA/multi-host measurements remain outstanding. M1 still
+multi-host was not executed. CUDA build and the CUDA correctness gate passed on 2x RTX 4090
+(0 of 2,961 adapter-vs-direct failures); the 2-GPU pilot stays FAIL on client CPU (76.9%, limit 70%).
+No more GPU runs for this release: the fixed test client on a GPU, the 2gpu matrix, 4-GPU scaling
+and routing on GPUs are not tested. P7 is a draft (docs/P7_FINAL_REPORT.md). M1 still
 fails; no release acceptance is implied.
 
 ## Scope and gates

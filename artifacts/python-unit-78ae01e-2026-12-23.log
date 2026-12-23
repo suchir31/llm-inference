@@ -1,0 +1,73 @@
+# python3 -m unittest discover -s tests/unit -v
+# commit: 78ae01e95ba8cd8eb4affc339f3a87f7a594fc0c (clean detached worktree; git status: '0 changes')
+# date: 2026-12-23 18:28:02 EST  host: arm64 26.5.2  python: Python 3.9.6
+test_failure_accounting (test_bench.BenchmarkTests) ... ok
+test_percentile (test_bench.BenchmarkTests) ... ok
+test_seeded_workloads (test_bench.BenchmarkTests) ... ok
+test_unmeasured_reuse_is_not_zero (test_bench.BenchmarkTests) ... ok
+test_complete_pass (test_numerical_matrix.NumericalEvidenceTests) ... ok
+test_failure_requires_nonzero_exit (test_numerical_matrix.NumericalEvidenceTests) ... ok
+test_missing_or_duplicate_comparison (test_numerical_matrix.NumericalEvidenceTests) ... ok
+test_nonfinite_metric (test_numerical_matrix.NumericalEvidenceTests) ... ok
+test_runtime_error_is_not_numerical_failure (test_numerical_matrix.NumericalEvidenceTests) ... ok
+test_threshold_cannot_be_relabeled (test_numerical_matrix.NumericalEvidenceTests) ... ok
+test_least_loaded_prefers_idle_then_order (test_p1_harness.DispatchTests) ... ok
+test_round_robin (test_p1_harness.DispatchTests) ... ok
+test_nominal_host_passes (test_p1_harness.HostGateTests) ... ok
+test_parse_vm (test_p1_harness.HostGateTests) ... ok
+test_swap_growth_and_swapouts_invalidate_run (test_p1_harness.HostGateTests) ... ok
+test_three_workers_need_more_memory (test_p1_harness.HostGateTests) ... ok
+test_unknown_conditions_fail (test_p1_harness.HostGateTests) ... ok
+test_loaded_servers_do_not_fail_prestart_memory_budget (test_p1_harness.ServersRunningGateTests) ... ok
+test_arrivals_monotone (test_p1_harness.WorkloadTests) ... ok
+test_invalid_bounds (test_p1_harness.WorkloadTests) ... ok
+test_multi_turn_and_mixed (test_p1_harness.WorkloadTests) ... ok
+test_plan_alternates_order_and_requires_repetitions (test_p1_harness.WorkloadTests) ... ok
+test_prefix_overlap_excludes_final_token (test_p1_harness.WorkloadTests) ... ok
+test_shift_changes_groups (test_p1_harness.WorkloadTests) ... ok
+test_trace_is_seeded_and_deterministic (test_p1_harness.WorkloadTests) ... ok
+test_zero_overlap_prompts_are_unique (test_p1_harness.WorkloadTests) ... ok
+test_changed_layout_not_flattened_as_equal (test_replay_trace.TraceTests) ... ok
+test_duplicate_names_do_not_compare_rope_to_projection (test_replay_trace.TraceTests) ... ok
+test_nonfinite_trace_is_not_zero_error (test_replay_trace.TraceTests) ... ok
+test_repeated_operation_uses_occurrence (test_replay_trace.TraceTests) ... ok
+test_cpu_seconds_of_a_missing_process_is_none (test_run_multiprocess.CpuHelpers) ... ok
+test_cpu_seconds_of_this_process_increases (test_run_multiprocess.CpuHelpers) ... ok
+test_parse_proc_stat_handles_spaces_in_the_name (test_run_multiprocess.CpuHelpers) ... ok
+test_parse_ps_time (test_run_multiprocess.CpuHelpers) ... ok
+test_cpu_fields_cover_every_process_and_the_coordinator (test_run_multiprocess.MultiProcessClient) ... ok
+test_duration_mode_flags_an_exhausted_trace (test_run_multiprocess.MultiProcessClient) ... ok
+test_duration_mode_keeps_issuing_then_stops (test_run_multiprocess.MultiProcessClient) ... ok
+test_multi_process_rejects_open_loop (test_run_multiprocess.MultiProcessClient) ... ok
+test_new_client_issues_in_index_order (test_run_multiprocess.MultiProcessClient) ... ok
+test_old_and_new_clients_send_the_same_requests (test_run_multiprocess.MultiProcessClient) ... ok
+test_cgroup_v1_limits (test_scale_cuda_limits.HostLimits) ... ok
+test_cgroup_v1_unlimited (test_scale_cuda_limits.HostLimits) ... ok
+test_cgroup_v2_fractional_cpus_round_down (test_scale_cuda_limits.HostLimits) ... ok
+test_cgroup_v2_limits (test_scale_cuda_limits.HostLimits) ... ok
+test_cgroup_v2_unlimited (test_scale_cuda_limits.HostLimits) ... ok
+test_never_above_machine (test_scale_cuda_limits.HostLimits) ... ok
+test_no_cgroup_files_uses_machine (test_scale_cuda_limits.HostLimits) ... ok
+test_real_host_runs (test_scale_cuda_limits.HostLimits) ... ok
+test_client_processes_and_trace_size (test_scale_cuda_measure.Settings) ... ok
+test_pilot_and_full_use_60s_and_3_reps (test_scale_cuda_measure.Settings) ... ok
+test_same_settings_both_systems (test_scale_cuda_measure.Settings) ... ok
+test_short_runs_refused_on_gpu_host (test_scale_cuda_measure.Settings) ... ok
+test_thresholds_unchanged (test_scale_cuda_measure.Settings) ... ok
+test_keeps_exactly_the_runs_valid_with_1_or_2_workers (test_scale_cuda_measure.TwoGpu) ... ok
+test_order_scaling_then_load_then_routing (test_scale_cuda_measure.TwoGpu) ... ok
+test_pilot_adoption_rules (test_scale_cuda_measure.TwoGpu) ... ok
+test_scaling_phase_equals_the_pilot_runs (test_scale_cuda_measure.TwoGpu) ... ok
+test_settings_unchanged (test_scale_cuda_measure.TwoGpu) ... ok
+test_cpu_limit_per_process_and_missing (test_scale_cuda_measure.Verdict) ... ok
+test_failed_request_fails (test_scale_cuda_measure.Verdict) ... ok
+test_median_not_mean (test_scale_cuda_measure.Verdict) ... ok
+test_needs_all_12_runs (test_scale_cuda_measure.Verdict) ... ok
+test_pass (test_scale_cuda_measure.Verdict) ... ok
+test_trace_exhausted_is_not_ok (test_scale_cuda_measure.Verdict) ... ok
+
+----------------------------------------------------------------------
+Ran 64 tests in 4.134s
+
+OK
+# exit: 0

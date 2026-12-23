@@ -1,0 +1,213 @@
+# P7 final report (DRAFT, 2026-12-23)
+
+> Draft for review. Written from committed evidence only: every source named below is committed
+> on branch `docs/p7-final-report`. The cited artifact files were committed with this report, unchanged;
+> before that they existed only locally. Nothing was re-measured for this report, except the
+> Python unit tests (item in section 6), which were rerun on `78ae01e` as requested. Every number
+> was rechecked against its source on 2026-12-23 (Appendix B).
+
+## Summary
+
+- **Not release-ready. Open before release:** (1) the work branches are not merged into main
+  (`docs/soak-pass-gpu-prep`, `measure/client-cpu`, `measure/2gpu-mode`, `docs/p7-final-report`;
+  the M1 diagnostic branches are evidence only); (2) a clean-checkout reproduction has not been
+  done; (3) no external review. **M1 is an accepted known limit and still FAIL**: the strict
+  numerical test stays strict and in the suite (user decision 2026-12-23).
+- **Upstream `llama-server` is faster than this system on the measured Apple host** in every
+  matched primary comparison and at every closed-loop load level.
+- **Prefix-aware routing is better than load-only routing inside our own system** across three
+  Metal workers sharing one GPU. This is a comparison inside our system, not against llama-server.
+- **CUDA:** the build passed, and the CUDA correctness gate passed on one RTX 4090 of a two-GPU pod
+  (0 of 2,961 adapter-vs-direct failures). **GPU scaling: measured once (1.88x) in a pilot that
+  FAILED its client CPU limit; no passing scaling result.** Routing on GPUs and 4-GPU scaling were
+  **not tested**.
+- **Reliability:** 6/6 real-worker fault tests pass; a 7-hour overnight soak passed its checks on a
+  host under memory pressure.
+- `ttft-aware` routing is experimental: offline estimator error only, **no live routing result**.
+
+## 1. Correctness
+
+| Result | Value | Source |
+|---|---|---|
+| Adapter vs direct upstream llama.cpp logits (held-out, P0.2) | 3,915/3,915 equal on CPU and 3,915/3,915 on Metal | `docs/PHASE2_P02_DECISION.md` |
+| **M1 strict test (1-token vs 32-token prefill, limit 1e-3)** | **FAIL**: max abs 0.882731 in both the CPU and the Metal build (the test runs with 0 GPU layers, so both are CPU results) | `artifacts/merge-tests/real-cpu.log`, `artifacts/merge-tests/real-metal.log` (`REAL_LOGITS_MAX_ABS 0.882731`) |
+| Same comparison with full Metal offload (99 GPU layers) | 0.032097 (max abs 0.032096862793, chunk 1 vs reference chunk 32) | `artifacts/phase2-p0-evidence.tar.gz`: `phase2/matrix.csv`, configuration `metal-native` (`gpu_layers_requested 99` in `phase2/metal-native/matrix.jsonl`) |
+| Trajectories changed by batch/cache history (held-out, 51) | 17/51 CPU, 2/51 Metal; 51/51 high-precision controls pass | `docs/NUMERICAL_INVESTIGATION.md` |
+| CUDA correctness gate (rule fixed 2026-12-22: 0 adapter-vs-direct failures) | **0 of 2,961** failed, max abs 0.0. Ran on **one RTX 4090 (GPU 0) of a two-GPU pod**, SmolLM2-1.7B Q4_K_M, 4 retained prompts; one run | result: `artifacts/runpod-rtx4090-20261223/llm-inference/artifacts/scale-cuda-pilot/validate/summary.json`; GPU 0 only: `bench/scale_cuda.py` at bundle commit `096ea66` (`validate` sets `CUDA_VISIBLE_DEVICES=0`) |
+| CUDA strict serving comparisons (reported, not gated) | 37 of 51 fail | same `summary.json` (`serving_strict_failures`) |
+
+**M1 is an accepted known limit and still FAIL** (user decision 2026-12-23,
+`docs/IMPLEMENTATION_STATUS.md`). It reproduces in upstream llama.cpp alone. Causes, from
+diagnostic builds (one fixture, model and machine; `docs/NUMERICAL_INVESTIGATION.md`): llama.cpp
+selects different kernels by batch size.
+- **CPU:** the i8mm two-row Q4_K/Q6_K kernel alone reproduces a failure. With those accelerated
+  paths off, 1 vs 2–56 tokens is exact, but **at 64+ tokens tiled flash attention gives 1.0876**,
+  which drops to 0 when flash attention is forced non-tiled and returns when tiling is restored
+  (`docs/NUMERICAL_INVESTIGATION.md`, lines 15–18; raw results on `diag/m1-metal-paths` @ `60af19d`).
+- **Metal:** MMA (2–16 tokens), mul_mm on the tensor API (> 16) and the flash-attention vec/non-vec
+  switch at 20 tokens; each alone exceeds 1e-3. Forcing the 1-token kernels everywhere gives 0
+  difference at every size tested, but 128-token Metal prefill drops from 12,267 to 1,616 tok/s
+  (7.6x) and 36/51 held-out strict comparisons still fail (baseline 38/51), so it is not used
+  (`docs/NUMERICAL_INVESTIGATION.md`; raw results on `diag/m1-kernel-paths` @ `6efe922` and
+  `diag/m1-metal-paths` @ `60af19d`, committed, not merged).
+
+## 2. Mac performance (Apple M5, 16 GiB, Metal, SmolLM2-135M Q4_K_M)
+
+Fixed worker (P1.5 fixes A/C), 4 retained prompts, closed loop, concurrency 4 (sequential: 1),
+50% shared prefix, cold cache. 3 valid runs x 200 requests per row, 0 failed requests. Medians;
+run-level bootstrap 95% CI. llama-server ran with `--cache-ram 0`. Source:
+`artifacts/phase2-p1-fix/summary.md` (primary stage).
+
+| System | Workers | Routing | TTFT p50 ms (95% CI) | TPOT p50 ms | Output tok/s |
+|---|---|---|---|---|---|
+| Ours, sequential | 1 | — | 55.2 (55.0–55.2) | 2.48 | 234.3 |
+| Ours | 1 | — | 64.3 (63.7–65.7) | 5.19 | 524.2 |
+| Ours | 3 | round-robin | 96.9 (95.7–97.8) | 6.16 | 419.4 |
+| Ours | 3 | least-loaded | 73.4 (73.2–79.5) | 5.49 | 456.4 |
+| Ours | 3 | prefix-only | 63.1 (60.6–64.6) | 5.37 | 502.0 |
+| Ours | 3 | prefix-load | 62.9 (61.9–64.8) | 5.42 | 502.3 |
+| **llama-server** | 1 | — | **22.5 (22.5–23.3)** | **4.20** | **785.9** |
+| **llama-server pool** | 3 | least-loaded | **30.4 (29.8–31.1)** | **4.93** | **626.1** |
+
+**Where llama-server was faster: every matched row.** (The sequential row has no llama-server
+counterpart at concurrency 1 in this table.)
+- One llama-server vs one of our workers: TTFT p50 22.5 vs 64.3 ms, TPOT 4.20 vs 5.19 ms,
+  785.9 vs 524.2 tok/s (table above).
+- Three-process pools: llama-server 30.4 ms TTFT p50 and 626.1 tok/s; our best (prefix-load)
+  62.9 ms and 502.3 tok/s (table above). The same holds in all 4 primary cells (cold/warm x
+  concurrency 1/4) of the source file.
+- Load sweep (original P1 worker, before fixes A/C; our prefix-load with 3 workers vs 3
+  llama-servers, warm): llama-server has the lower TTFT p50 and higher tok/s at every closed-loop
+  level from concurrency 1 to 32. Example, concurrency 8: TTFT p50 **84.9 ms (ours) vs 39.0 ms
+  (llama-server)**; **641 tok/s (ours) vs 951 tok/s (llama-server)**. The concurrency-32 cell is not
+  like-for-like (our gateway rejected 51% under the old per-tenant limit). Source:
+  `docs/PHASE2_P1_REPORT.md` (load sweep). The raw runs (`artifacts/phase2-p1/`, 206 MB) are local
+  only, not committed.
+
+Inside our system, prefix-aware routing lowered TTFT p50 by 35% vs round-robin (62.9 vs 96.9 ms)
+and 14% vs least-loaded (62.9 vs 73.4 ms) (table above). Three of our workers do not beat one here:
+all three share one GPU.
+
+## 3. GPU result (CUDA) and its limits
+
+One RunPod pod, 2x RTX 4090 24 GB (not the planned L4), driver 595.112.13, CUDA 13.2, 35 vCPUs and
+83 GB RAM (container limits), bundle `096ea66`, `bench/scale_cuda.py pilot`
+(`artifacts/runpod-rtx4090-20261223/README.md`). About 29 min and about $0.90 (estimate,
+`docs/GPU_PILOT_RTX4090_20261223.md`).
+
+- **CUDA build:** ok (`artifacts/runpod-rtx4090-20261223/pilot-console.log`: `build ok`).
+- **CUDA correctness:** 0 of 2,961 adapter-vs-direct failures, on one RTX 4090 (GPU 0) of the pod
+  (section 1).
+- **GPU scaling: measured once (1.88x) in a pilot that FAILED its client CPU limit; no passing
+  scaling result.** The pilot verdict is **FAIL**: client CPU 76.9% of one core in the 2-worker run
+  of our system, against a limit of 70% (`.../scale-cuda-pilot/pilot_verdict.json`). Not rerun in
+  this release. All pilot checks and the four runs are in Appendix A.
+- **Not tested on GPU in this release** (user decision 2026-12-23): the fixed multi-process test
+  client (Mac checks only, `artifacts/client-capacity-20261223/`); the 2gpu matrix (Mac dry run
+  42/42 ok, `artifacts/scale-cuda-2gpu-dryrun/runs.jsonl`, functional only); 4-GPU scaling; routing
+  on GPUs (any policy comparison, hotspots, Case A). The routing expectations in
+  `docs/ROUTING_WORKLOAD_PLAN.md` are simulation only.
+
+## 4. Reliability
+
+| Result | Value | Source |
+|---|---|---|
+| Real-worker fault tests (3 Metal workers) | 6/6 pass: kill before dispatch, kill mid-stream, restart with new generation, remove mid-stream, re-add, invalid membership file | `artifacts/phase2-p4/real-faults.json` (`all_passed: true`) |
+| Gateway capacity, fake workers, 4 workers at 500 tok/s | 91.36 / 91.20 / 91.33% of ideal (median 91.33%), 234/234 requests in each rep | `artifacts/bottleneck-merge-gate/results.json` |
+
+**Overnight soak: PASS, with a memory warning.** Merged build `beb0327`, 3 Metal workers, chunk
+32/128 (`docs/IMPLEMENTATION_STATUS.md`). Source: `artifacts/phase2-p6/soak-overnight-merged/check.json`
+and `windows.jsonl`.
+
+- 2026-12-22 23:01:59 to 2026-12-23 06:02:29 local (`docs/IMPLEMENTATION_STATUS.md`); 214 windows;
+  64,200 requests; 0 failures; 0 run errors (`check.json`).
+- RSS growth: workers −0.68%, −0.76%, −0.80%; gateway −4.69% (limit 10%) (`check.json`).
+- TTFT p50 drift: at most +5.5% (short prompts; medium +2.0%, long −0.6%; limit 25%)
+  (`check.json`).
+- Drained to 0 active / 0 queued on the gateway and every worker (`check.json`).
+- **Memory warning:** host memory pressure was at level 2 ("warning") in 191 of 214 windows and
+  level 1 in 23; swap peaked at 17,358 MiB (`windows.jsonl`, `sample.memory_pressure`,
+  `sample.swap_used_mib`). The host has 16 GiB RAM and other applications were running, so the
+  soak is reliability evidence, not a controlled performance result. No fault windows were
+  injected (0 in `windows.jsonl`).
+
+## 5. Experimental: `ttft-aware` routing
+
+Offline only. On fixed-worker data the estimator's mean absolute error beats a naive running
+median in every cell (e.g. sequential 1.9 vs 6.1 ms; round-robin 8.8 vs 15.0 ms). Source:
+`artifacts/phase2-p2/offline-eval-fixed-worker.json`. **Live runs were skipped (user decision
+2026-12-22); no live routing gain is claimed.**
+
+## 6. Verification counts
+
+| Suite | Result | Source |
+|---|---|---|
+| Deterministic C++ | 28 passed, 0 failed | `artifacts/merge-tests/cpp.log` |
+| Real-model C++ | 29 passed, 1 failed (M1, expected) | `artifacts/merge-tests/real-cpu.log` |
+| Go gateway, race detector | 39 top-level tests plus 2 subtests passed, 0 failed (run at `c8aae3c`; `gateway/` is identical at `78ae01e`) | `artifacts/go-race-verify-2026-12-23.log` |
+| ASan/UBSan, TSan | 28/28 and 28/28 | `artifacts/merge-tests/asan-direct.log`, `artifacts/merge-tests/tsan-direct.log` |
+| Python harness unit tests | 64 passed, 0 failed, on a clean checkout of `78ae01e` (rerun 2026-12-23) | `artifacts/python-unit-78ae01e-2026-12-23.log` |
+
+## 7. Known limits
+
+- M1 strict test FAIL (accepted known limit for this release).
+- llama-server is faster on the Apple host.
+- **GPU scaling: measured once (1.88x) in a pilot that FAILED its client CPU limit; no passing
+  scaling result.** Routing on GPUs and 4-GPU scaling not tested; the GPU pilot is recorded as FAIL.
+- **Not tested:** Docker execution (Docker absent on the host); network partitions; repeated
+  failure sweeps; multi-host.
+- Outputs can vary with batching and cache history.
+- Retained prompts fixed at 4 (8 not accepted, cause not established, `docs/RETAINED_PROMPTS.md`).
+- Single host; no TLS or authenticated tenancy; no KV replication or stream resume.
+- Small samples (3 runs per cell; p99 unstable).
+- An early CPU matched comparison (2 runs x 24 requests, `docs/MEASURED_RESULTS.md`) predates the
+  matched P1 campaign and is not used for any comparison claim.
+
+## Appendix A. GPU pilot detail (FAILED pilot; do not quote as a result)
+
+Source: `artifacts/runpod-rtx4090-20261223/llm-inference/artifacts/scale-cuda-pilot/pilot_verdict.json`
+and `artifacts/runpod-rtx4090-20261223/pilot-console.log`.
+
+| Pilot check (rule fixed 2026-12-22) | Result |
+|---|---|
+| CUDA build | ok |
+| 0 adapter-vs-direct integration failures | ok: 0 of 2,961 (one RTX 4090, GPU 0) |
+| All runs ok, 0 failed requests | ok: 4 of 4 runs, 800 of 800 requests |
+| Ours 2-worker tok/s ≥ 1.7x 1-worker | 1.88x (146 → 275 tok/s); llama-server 2.25x |
+| **Client CPU < 70% of one core** | **FAIL: 76.9%** (2-worker run of our system) |
+| Gateway/dispatcher CPU < 70% | 8.0% and 0.0% (1 s `ps` resolution; rounding, not measurement) |
+| Done within 60 min | ok: 11.1 min |
+
+The four runs (Case B, one repetition each):
+
+| Workers | System | TTFT mean ms | TTFT p95 ms | tok/s | Prefix-hit rate |
+|---|---|---|---|---|---|
+| 1 | ours, least-loaded | 388.0 | 630.1 | 146.2 | 30% |
+| 1 | llama-server | 767.5 | 2,872.9 | 57.9 | 72% |
+| 2 | ours, least-loaded | 409.5 | 755.7 | 274.9 | 30% |
+| 2 | llama-server, least-loaded | 817.7 | 2,583.9 | 130.4 | 61% |
+
+**These rows must not be quoted as a win for our system.**
+- They come from a pilot that FAILED its client CPU limit. Each is one repetition of a fixed
+  200 requests lasting 6.5–34.6 s (`docs/GPU_PILOT_RTX4090_20261223.md`); client CPU covered the whole client process tree, including
+  start-up and sampling. They were not run with the measurement settings approved afterwards
+  (60 s load, 3 repetitions, multi-process client), and they apply to RTX 4090 only.
+- **Our prefix-hit rate was lower:** 30% vs llama-server's 72% (1 worker) and 61% (2 workers).
+- **llama-server's slowdown in these runs was not investigated.** Its TPOT p50 was 53.5 ms
+  (1 worker) and 28.6 ms (2 workers) vs 10.92 and 10.68 ms for ours (`pilot-console.log`). This contrasts
+  with the Mac, where llama-server was faster in every matched row; the cause is unknown.
+- Limits write-up: `docs/GPU_PILOT_RTX4090_20261223.md`.
+
+## Appendix B. Number check (2026-12-23)
+
+Every number in this report was compared with its source file on 2026-12-23. **Mismatches: none.**
+Notes:
+- 0.032097 (earlier draft: "not re-checked") is confirmed in the raw P0 archive: 0.032096862793.
+- Values are rounded from the sources: hit rates 0.297/0.722/0.301/0.613; swap 17,357.5 MiB; TPOT
+  53.48/28.64 ms; RSS growth −0.680/−0.756/−0.796/−4.690%; TTFT drift +5.50/+1.95/−0.59%.
+- The "about 29 min, about $0.90" pod figures are estimates from the write-up, not from a bill.
+- The Go log was recorded at `c8aae3c`; `git diff c8aae3c 78ae01e -- gateway` is empty.
+- Corrections from the earlier draft: CUDA correctness ran on one GPU of the pod (not "on 2x RTX
+  4090"); Go tests counted as 39 top-level plus 2 subtests (not "41 results"); the Python count
+  now has a committed log (it was cited from a commit message); 12 cited artifact files were
+  local only and are now committed.

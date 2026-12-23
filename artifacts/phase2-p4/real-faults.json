@@ -1,0 +1,72 @@
+{
+  "all_passed": true,
+  "results": {
+    "1_kill_before_dispatch": {
+      "ok": true,
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "2_kill_mid_stream": {
+      "ok": true,
+      "result": {
+        "status": 200,
+        "done": false,
+        "interrupted": true
+      }
+    },
+    "3_restart_new_generation": {
+      "ok": true,
+      "generations": [
+        "74146054-119223121",
+        "777045337-3226033475"
+      ],
+      "statuses": [
+        200,
+        200,
+        200
+      ]
+    },
+    "4_remove_mid_stream": {
+      "ok": true,
+      "stream": {
+        "status": 200,
+        "done": true,
+        "interrupted": false
+      },
+      "after": [
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "5_readd": {
+      "ok": true,
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "6_invalid_file": {
+      "ok": true,
+      "statuses": [
+        200,
+        200,
+        200
+      ]
+    }
+  }
+}

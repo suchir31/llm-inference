@@ -1,0 +1,42 @@
+{
+ "windows": 214,
+ "requests": 64200,
+ "failures_outside_faults": 0,
+ "failures_in_fault_windows": 0,
+ "run_errors": 0,
+ "rss_growth_fraction": {
+  "worker1": -0.006799115335454773,
+  "worker2": -0.007561207352860896,
+  "worker3": -0.007963689234884247,
+  "gateway": -0.046900076622210844
+ },
+ "final_gateway_active_queued": [
+  0.0,
+  0.0
+ ],
+ "final_workers_active_queued": {
+  "worker1": [
+   0,
+   0
+  ],
+  "worker2": [
+   0,
+   0
+  ],
+  "worker3": [
+   0,
+   0
+  ]
+ },
+ "ttft_p50_drift_by_length": {
+  "short": 0.05495460207811198,
+  "medium": 0.019519642703263118,
+  "long": -0.00589092148397341
+ },
+ "ttft_p50_drift": 0.05495460207811198,
+ "thermal_states": [
+  0,
+  1
+ ],
+ "pass": true
+}

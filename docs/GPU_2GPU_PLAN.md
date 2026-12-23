@@ -1,5 +1,8 @@
 # 2-GPU session plan (written 2026-12-23, before any 2-GPU run)
 
+> **Not run (user decision, 2026-12-23):** no more GPU runs for this release. This plan and
+> `--mode 2gpu` are kept for a later session; nothing below was measured on a GPU.
+
 The GPU session uses **one pod with 2 GPUs**, not 4. Unchanged: engine and gateway code, pass
 rules and thresholds, 60 s of load per run, 3 repetitions, and the measurement settings in
 [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md). One worker (or one llama-server)

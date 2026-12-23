@@ -3,6 +3,8 @@
 **Done:** 2026-12-23, 2x RTX 4090 pod, 2-GPU pilot. Recorded result: **FAIL** (client CPU 76.9% of
 one core; rule < 70%). See [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md).
 
+**Not scheduled (user decision 2026-12-23): no more GPU runs for this release.** The steps below are kept for a later session.
+
 **Next, only with the user's OK (plan changed 2026-12-23): one 2-GPU pod.** First the pilot again with
 the new measurement settings. Then `scale_cuda.py all --mode 2gpu` (42 of the 84 runs, those valid with
 1 or 2 workers), **only after a pilot PASS and the user's OK**. Plan, dropped runs ("not tested on
