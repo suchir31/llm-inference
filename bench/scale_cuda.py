@@ -179,13 +179,34 @@ def fingerprint(c):
     return sha256(c.model) + ':smollm-chat-v1'
 
 
+def host_limits(fs='/', cpus=None, ram=None):
+    """CPUs and bytes of RAM this process may use: the smaller of the machine's and the container's
+    (cgroup v2 cpu.max / memory.max, or v1 cpu.cfs_quota_us / memory.limit_in_bytes). In a container
+    os.cpu_count() and SC_PHYS_PAGES report the whole host. fs, cpus and ram exist for tests."""
+    p = pathlib.Path(fs)
+    if cpus is None: cpus = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count()
+    if ram is None: ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
+    def read(rel):
+        try: return (p/rel).read_text().split()
+        except (OSError, ValueError): return None
+    q = read('sys/fs/cgroup/cpu.max')
+    if q and q[0] != 'max':
+        cpus = min(cpus, max(1, int(q[0]) // int(q[1])))
+    elif not q:
+        quota, period = read('sys/fs/cgroup/cpu/cpu.cfs_quota_us'), read('sys/fs/cgroup/cpu/cpu.cfs_period_us')
+        if quota and period and int(quota[0]) > 0: cpus = min(cpus, max(1, int(quota[0]) // int(period[0])))
+    m = read('sys/fs/cgroup/memory.max') or read('sys/fs/cgroup/memory/memory.limit_in_bytes')
+    if m and m[0] != 'max': ram = min(ram, int(m[0]))
+    return cpus, ram
+
+
 def preflight(c):
     c.out.mkdir(parents=True, exist_ok=True); rep = {}
     if not c.dry:
         g = gpus(); rep['gpus'] = g
         need_gpus = max(w for k in c.cases.values() for w in k['workers'])
         if len(g) < need_gpus: sys.exit(f'need {need_gpus} GPUs, found {len(g)}: {g}')
-        ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES'); rep['host_ram_bytes'] = ram
+        cpus, ram = host_limits(); rep['host_ram_bytes'] = ram; rep['host_cpus'] = cpus  # container limits if any
         # Machine spec: >= 64 GB system RAM (llama-server may hold 8 GiB of prompt cache per server, 32 GiB for four);
         # the 2-GPU pilot needs >= 32 GB (2 x 8 GiB + headroom).
         need = 32e9 if c.pilot else 64e9
@@ -209,14 +230,15 @@ def build(c):
             if not b.exists(): sys.exit(f'dry run needs existing local build: {b}')
         print('build: dry run reuses build-metal and build-baseline-metal'); return
     logs = c.out/'build'; logs.mkdir(parents=True, exist_ok=True)
+    jobs = str(host_limits()[0])  # a bare -j starts every compile at once (hundreds of nvcc processes)
     steps = [
         ['cmake', '-S', 'engine', '-B', str(c.build), '-DCMAKE_BUILD_TYPE=Release', '-DWITH_LLAMA=ON', '-DGGML_CUDA=ON',
          '-DCMAKE_CUDA_ARCHITECTURES=native'],
-        ['cmake', '--build', str(c.build), '-j'],
+        ['cmake', '--build', str(c.build), '-j', jobs],
         ['cmake', '-S', 'third_party/llama.cpp', '-B', str(c.upstream), '-DCMAKE_BUILD_TYPE=Release', '-DGGML_CUDA=ON',
          '-DLLAMA_BUILD_SERVER=ON', '-DLLAMA_BUILD_TESTS=OFF', '-DLLAMA_BUILD_EXAMPLES=OFF',
          '-DCMAKE_CUDA_ARCHITECTURES=native'],
-        ['cmake', '--build', str(c.upstream), '--target', 'llama-server', '-j'],
+        ['cmake', '--build', str(c.upstream), '--target', 'llama-server', '-j', jobs],
         ['go', '-C', 'gateway', 'build', '-o', str(c.build/'gateway'), './cmd/gateway'],
     ]
     for i, s in enumerate(steps):

@@ -53,6 +53,8 @@ if [ -n "$need" ]; then
   $SUDO apt-get install -y build-essential git curl ca-certificates python3 python3-venv
 fi
 mkdir -p .tools
+# nproc and /proc/meminfo show the whole host inside a container; report the container's limits too
+python3 -c 'import sys; sys.path.insert(0, "bench"); from scale_cuda import host_limits; c, r = host_limits(); print(f"available to this process (container limits applied): {c} CPUs, {r/1e9:.0f} GB RAM")'
 
 say "cmake (>= 3.24 for CUDA architecture 'native')"
 cm_ok() { command -v cmake >/dev/null && python3 - "$(cmake --version | head -1 | awk '{print $3}')" <<'EOF'
