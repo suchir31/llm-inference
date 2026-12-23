@@ -1,0 +1,2 @@
+{"type":"system_info","info":"CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | DOTPROD = 1 | "}
+{"type":"compare","rep":0,"ref_chunk":32,"chunk":1,"threads":4,"max_abs":0,"pass":true,"ref_ms":230.853208,"ms":381.547916,"tok_s":345.959169123}

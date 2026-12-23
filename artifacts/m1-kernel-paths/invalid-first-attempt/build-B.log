@@ -1,0 +1,281 @@
+[  1%] Building C object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[  1%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml.cpp.o
+[  3%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-backend-meta.cpp.o
+[  3%] Building C object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-alloc.c.o
+[  3%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-backend.cpp.o
+[  3%] Building C object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-quants.c.o
+[  4%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-threading.cpp.o
+[  4%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-opt.cpp.o
+[  5%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/gguf.cpp.o
+[  5%] Linking CXX shared library ../../../bin/libggml-base.dylib
+[  5%] Built target ggml-base
+[  5%] Generate embedded Metal library for wkv
+[  5%] Generate embedded Metal library for conv
+[  5%] Generate embedded Metal library for argsort
+[  5%] Generate embedded Metal library for fa_f16
+[  6%] Generate embedded Metal library for binbcast
+[  6%] Generate embedded Metal library for fa_aux
+[  7%] Building CXX object llama/ggml/src/ggml-blas/CMakeFiles/ggml-blas.dir/ggml-blas.cpp.o
+[  8%] Building C object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.c.o
+[  8%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.cpp.o
+[ 10%] Generate embedded Metal library for fa_f8_e4m3
+[ 11%] Generate embedded Metal library for fa_f32
+[ 11%] Generate embedded Metal library for fa_q4_0
+[ 12%] Generate embedded Metal library for fa_q4_1
+[ 12%] Generate embedded Metal library for fa_q5_0
+[ 13%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/repack.cpp.o
+[ 14%] Generate embedded Metal library for fa_q5_1
+[ 15%] Generate embedded Metal library for fa_q8_0
+[ 15%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/hbm.cpp.o
+[ 16%] Building C object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/quants.c.o
+[ 17%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/traits.cpp.o
+[ 17%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/amx.cpp.o
+[ 17%] Generate embedded Metal library for fa_tensor
+[ 17%] Generate embedded Metal library for fa_vec_f16
+[ 19%] Generate embedded Metal library for fa_vec_f32
+[ 20%] Generate embedded Metal library for fa_vec_f8_e4m3
+[ 20%] Generate embedded Metal library for fa_vec_q4_0
+[ 21%] Generate embedded Metal library for fa_vec_q4_1
+[ 21%] Generate embedded Metal library for fa_vec_q5_0
+[ 22%] Generate embedded Metal library for fa_vec_q5_1
+[ 22%] Generate embedded Metal library for fa_vec_q8_0
+[ 23%] Generate embedded Metal library for gated_delta_net
+[ 23%] Generate embedded Metal library for misc
+[ 24%] Generate embedded Metal library for mul_mm
+[ 24%] Generate embedded Metal library for mul_mm_tensor
+[ 25%] Generate embedded Metal library for mul_mv
+[ 25%] Generate embedded Metal library for mul_mv_mma
+[ 26%] Generate embedded Metal library for norm
+[ 28%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/mmq.cpp.o
+[ 29%] Generate embedded Metal library for pool
+[ 30%] Generate embedded Metal library for quantize
+[ 30%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled.cpp.o
+[ 31%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled-kernel.cpp.o
+[ 31%] Generate embedded Metal library for reduce
+[ 32%] Generate embedded Metal library for rope
+[ 32%] Generate embedded Metal library for softmax
+[ 32%] Generate embedded Metal library for solve_tri
+[ 33%] Generate embedded Metal library for ssm
+[ 34%] Generate embedded Metal library for tri
+[ 34%] Generate embedded Metal library for unary
+[ 34%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/binary-ops.cpp.o
+[ 35%] Generate embedded Metal library for upscale
+[ 37%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/unary-ops.cpp.o
+[ 38%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal.cpp.o
+[ 38%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/vec.cpp.o
+[ 38%] Building C object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-device.m.o
+[ 38%] Linking CXX shared library ../../../../bin/libggml-blas.dylib
+[ 38%] Built target ggml-blas
+[ 39%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ops.cpp.o
+[ 40%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-device.cpp.o
+[ 40%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/llamafile/sgemm.cpp.o
+[ 40%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-common.cpp.o
+[ 41%] Building C object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/arm/quants.c.o
+[ 42%] Building C object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-context.m.o
+[ 42%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-fusion.cpp.o
+[ 43%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-ops.cpp.o
+[ 43%] Building CXX object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/ggml-metal-tuning.cpp.o
+[ 44%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_aux.s.o
+[ 44%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/arm/repack.cpp.o
+[ 44%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_f8_e4m3.s.o
+[ 46%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_f16.s.o
+[ 47%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_f32.s.o
+[ 47%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_q4_0.s.o
+[ 48%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_q4_1.s.o
+[ 48%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_q5_0.s.o
+[ 49%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_q5_1.s.o
+[ 49%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_f8_e4m3.s.o
+[ 49%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_q8_0.s.o
+[ 50%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_tensor.s.o
+[ 51%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_f16.s.o
+[ 51%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_f32.s.o
+[ 52%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_q4_0.s.o
+[ 52%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_q4_1.s.o
+[ 52%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_q5_1.s.o
+[ 53%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_q5_0.s.o
+[ 55%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-fa_vec_q8_0.s.o
+[ 55%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-mul_mv.s.o
+[ 56%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-mul_mv_mma.s.o
+[ 56%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-mul_mm.s.o
+[ 57%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-mul_mm_tensor.s.o
+[ 57%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-quantize.s.o
+[ 59%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-softmax.s.o
+[ 59%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-norm.s.o
+[ 59%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-unary.s.o
+[ 60%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-binbcast.s.o
+[ 60%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-reduce.s.o
+[ 61%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-tri.s.o
+[ 61%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-ssm.s.o
+[ 62%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-wkv.s.o
+[ 62%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-gated_delta_net.s.o
+[ 64%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-solve_tri.s.o
+[ 64%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-rope.s.o
+[ 65%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-conv.s.o
+[ 65%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-upscale.s.o
+[ 66%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-argsort.s.o
+[ 66%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-pool.s.o
+[ 67%] Building ASM object llama/ggml/src/ggml-metal/CMakeFiles/ggml-metal.dir/autogenerated/ggml-metal-embed-misc.s.o
+[ 67%] Linking CXX shared library ../../../../bin/libggml-metal.dylib
+[ 67%] Built target ggml-metal
+[ 68%] Linking CXX shared library ../../../bin/libggml-cpu.dylib
+[ 68%] Built target ggml-cpu
+[ 69%] Building CXX object llama/ggml/src/CMakeFiles/ggml.dir/ggml-backend-dl.cpp.o
+[ 69%] Building CXX object llama/ggml/src/CMakeFiles/ggml.dir/ggml-backend-reg.cpp.o
+[ 69%] Linking CXX shared library ../../../bin/libggml.dylib
+[ 69%] Built target ggml
+[ 70%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_12_cxx.cxx.o
+[ 70%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_9_cxx.cxx.o
+[ 71%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_10_cxx.cxx.o
+[ 73%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_7_cxx.cxx.o
+[ 74%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_8_cxx.cxx.o
+[ 74%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_11_cxx.cxx.o
+[ 74%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_6_cxx.cxx.o
+[ 75%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_5_cxx.cxx.o
+[ 75%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_4_cxx.cxx.o
+[ 76%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_3_cxx.cxx.o
+[ 76%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_2_cxx.cxx.o
+[ 77%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_1_cxx.cxx.o
+[ 77%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_0_cxx.cxx.o
+[ 78%] Building CXX object llama/src/CMakeFiles/llama.dir/llama.cpp.o
+[ 78%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-adapter.cpp.o
+[ 79%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-arch.cpp.o
+[ 79%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-batch.cpp.o
+[ 80%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-chat.cpp.o
+[ 80%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-context.cpp.o
+[ 82%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-cparams.cpp.o
+[ 82%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-grammar.cpp.o
+[ 83%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-graph.cpp.o
+[ 83%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-hparams.cpp.o
+[ 84%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-impl.cpp.o
+[ 84%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-io.cpp.o
+[ 85%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache.cpp.o
+[ 86%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-iswa.cpp.o
+[ 86%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-dsa.cpp.o
+[ 87%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-dsa-iswa.cpp.o
+[ 87%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-msa.cpp.o
+[ 88%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-dsv4.cpp.o
+[ 88%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory.cpp.o
+[ 89%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-moe-cache.cpp.o
+[ 89%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-hybrid.cpp.o
+[ 91%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-hybrid-iswa.cpp.o
+[ 91%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-hybrid-idx.cpp.o
+[ 92%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-recurrent.cpp.o
+[ 92%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-mmap.cpp.o
+[ 93%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-model-loader.cpp.o
+[ 93%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-model-saver.cpp.o
+[ 94%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-model.cpp.o
+[ 94%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-quant.cpp.o
+[ 95%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-sampler.cpp.o
+[ 95%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-vocab.cpp.o
+[ 96%] Building CXX object llama/src/CMakeFiles/llama.dir/unicode-data.cpp.o
+[ 96%] Building CXX object llama/src/CMakeFiles/llama.dir/unicode.cpp.o
+[ 97%] Linking CXX shared library ../../bin/libllama.dylib
+[ 97%] Built target llama
+[ 98%] Building CXX object CMakeFiles/llama_adapter.dir/src/backend/llama_backend.cpp.o
+/Users/suchir/Documents/projects/llm-inference-m1/engine/src/backend/llama_backend.cpp:147:22: warning: 'llama_batch_init' is deprecated: use llama_batch_ext_init instead [-Wdeprecated-declarations]
+  147 |         auto batch = llama_batch_init(int(inputs.size()), 0, 1);
+      |                      ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:990:5: note: 'llama_batch_init' has been explicitly marked deprecated here
+  990 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_init(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/src/backend/llama_backend.cpp:151:17: warning: 'llama_batch_free' is deprecated: use llama_batch_ext_free instead [-Wdeprecated-declarations]
+  151 |                 llama_batch_free(b);
+      |                 ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:997:5: note: 'llama_batch_free' has been explicitly marked deprecated here
+  997 |     DEPRECATED(LLAMA_API void llama_batch_free(struct llama_batch batch),
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/src/backend/llama_backend.cpp:163:13: warning: 'llama_decode' is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+  163 |         if (llama_decode(ctx.get(), batch) != 0) {
+      |             ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:1023:5: note: 'llama_decode' has been explicitly marked deprecated here
+ 1023 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+3 warnings generated.
+[ 98%] Linking CXX shared library libllama_adapter.dylib
+[ 98%] Built target llama_adapter
+[ 98%] Building CXX object CMakeFiles/engine_tests.dir/tests/test_engine.cpp.o
+[100%] Linking CXX executable engine_tests
+[100%] Built target engine_tests
+[  5%] Built target ggml-base
+[  6%] Built target ggml-blas
+[ 57%] Built target ggml-metal
+[ 69%] Built target ggml-cpu
+[ 70%] Built target ggml
+[ 98%] Built target llama
+[100%] Building CXX object CMakeFiles/upstream_chunk_repro.dir/tests/upstream_chunk_repro.cpp.o
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/upstream_chunk_repro.cpp:45:30: warning: 'llama_batch_init' is deprecated: use llama_batch_ext_init instead [-Wdeprecated-declarations]
+   45 |                 auto batch = llama_batch_init(count, 0, 1);
+      |                              ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:990:5: note: 'llama_batch_init' has been explicitly marked deprecated here
+  990 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_init(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/upstream_chunk_repro.cpp:54:30: warning: 'llama_decode' is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   54 |                 int status = llama_decode(ctx.get(), batch);
+      |                              ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:1023:5: note: 'llama_decode' has been explicitly marked deprecated here
+ 1023 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/upstream_chunk_repro.cpp:55:17: warning: 'llama_batch_free' is deprecated: use llama_batch_ext_free instead [-Wdeprecated-declarations]
+   55 |                 llama_batch_free(batch);
+      |                 ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:997:5: note: 'llama_batch_free' has been explicitly marked deprecated here
+  997 |     DEPRECATED(LLAMA_API void llama_batch_free(struct llama_batch batch),
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+3 warnings generated.
+[100%] Linking CXX executable upstream_chunk_repro
+[100%] Built target upstream_chunk_repro
+[  5%] Built target ggml-base
+[  6%] Built target ggml-blas
+[ 57%] Built target ggml-metal
+[ 69%] Built target ggml-cpu
+[ 70%] Built target ggml
+[ 98%] Built target llama
+[100%] Building CXX object CMakeFiles/m1_kernel_diag.dir/tests/m1_kernel_diag.cpp.o
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/m1_kernel_diag.cpp:64:22: warning: 'llama_batch_init' is deprecated: use llama_batch_ext_init instead [-Wdeprecated-declarations]
+   64 |         auto batch = llama_batch_init(count, 0, 1);
+      |                      ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:990:5: note: 'llama_batch_init' has been explicitly marked deprecated here
+  990 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_init(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/m1_kernel_diag.cpp:71:22: warning: 'llama_decode' is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   71 |         int status = llama_decode(ctx.get(), batch);
+      |                      ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:1023:5: note: 'llama_decode' has been explicitly marked deprecated here
+ 1023 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/m1_kernel_diag.cpp:72:9: warning: 'llama_batch_free' is deprecated: use llama_batch_ext_free instead [-Wdeprecated-declarations]
+   72 |         llama_batch_free(batch);
+      |         ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:997:5: note: 'llama_batch_free' has been explicitly marked deprecated here
+  997 |     DEPRECATED(LLAMA_API void llama_batch_free(struct llama_batch batch),
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+3 warnings generated.
+[100%] Linking CXX executable m1_kernel_diag
+[100%] Built target m1_kernel_diag

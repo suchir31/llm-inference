@@ -1,0 +1,5 @@
+{"type":"system_info","info":"CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | "}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":2,"threads":4,"max_abs":0.824594497681,"pass":false,"ref_ms":968.626375,"ms":851.3085,"tok_s":155.055423504}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":8,"threads":4,"max_abs":0.824594497681,"pass":false,"ref_ms":968.626375,"ms":861.516291,"tok_s":153.21822858}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":16,"threads":4,"max_abs":0.824594497681,"pass":false,"ref_ms":968.626375,"ms":2739.358958,"tok_s":48.1864560373}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0.824594497681,"pass":false,"ref_ms":968.626375,"ms":3027.562042,"tok_s":43.5994368303}

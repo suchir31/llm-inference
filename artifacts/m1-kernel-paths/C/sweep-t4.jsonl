@@ -1,0 +1,5 @@
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":2,"threads":4,"max_abs":0,"pass":true,"ref_ms":753.804792,"ms":740.183625,"tok_s":178.334126211}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":8,"threads":4,"max_abs":0,"pass":true,"ref_ms":753.804792,"ms":598.802,"tok_s":220.44014549}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":16,"threads":4,"max_abs":0,"pass":true,"ref_ms":753.804792,"ms":591.140667,"tok_s":223.297105695}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":32,"threads":4,"max_abs":0,"pass":true,"ref_ms":753.804792,"ms":483.928459,"tok_s":272.767591046}
+{"type":"compare","rep":0,"ref_chunk":1,"chunk":128,"threads":4,"max_abs":1.08761405945,"pass":false,"ref_ms":753.804792,"ms":661.644084,"tok_s":199.503030696}

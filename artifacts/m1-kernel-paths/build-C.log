@@ -1,0 +1,185 @@
+[  1%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml.cpp.o
+[  2%] Building C object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[  3%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-threading.cpp.o
+[  5%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-backend-meta.cpp.o
+[  6%] Building C object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-alloc.c.o
+[  7%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-backend.cpp.o
+[ 10%] Building C object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-quants.c.o
+[ 10%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/ggml-opt.cpp.o
+[ 11%] Building CXX object llama/ggml/src/CMakeFiles/ggml-base.dir/gguf.cpp.o
+[ 12%] Linking CXX shared library ../../../bin/libggml-base.dylib
+[ 12%] Built target ggml-base
+[ 13%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.cpp.o
+[ 15%] Building C object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.c.o
+[ 16%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/hbm.cpp.o
+[ 18%] Building C object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/quants.c.o
+[ 18%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/mmq.cpp.o
+[ 20%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/traits.cpp.o
+[ 21%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/amx.cpp.o
+[ 22%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/repack.cpp.o
+[ 23%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled.cpp.o
+[ 25%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled-kernel.cpp.o
+[ 26%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/binary-ops.cpp.o
+[ 27%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/unary-ops.cpp.o
+[ 28%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/vec.cpp.o
+[ 30%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ops.cpp.o
+[ 31%] Building C object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/arm/quants.c.o
+[ 32%] Building CXX object llama/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/arm/repack.cpp.o
+[ 33%] Linking CXX shared library ../../../bin/libggml-cpu.dylib
+[ 33%] Built target ggml-cpu
+[ 36%] Building CXX object llama/ggml/src/CMakeFiles/ggml.dir/ggml-backend-dl.cpp.o
+[ 36%] Building CXX object llama/ggml/src/CMakeFiles/ggml.dir/ggml-backend-reg.cpp.o
+[ 37%] Linking CXX shared library ../../../bin/libggml.dylib
+[ 37%] Built target ggml
+[ 38%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_11_cxx.cxx.o
+[ 40%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_10_cxx.cxx.o
+[ 41%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_12_cxx.cxx.o
+[ 42%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_8_cxx.cxx.o
+[ 43%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_7_cxx.cxx.o
+[ 45%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_9_cxx.cxx.o
+[ 47%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_6_cxx.cxx.o
+[ 47%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_5_cxx.cxx.o
+[ 48%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_4_cxx.cxx.o
+[ 50%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_3_cxx.cxx.o
+[ 51%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_2_cxx.cxx.o
+[ 52%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_1_cxx.cxx.o
+[ 53%] Building CXX object llama/src/CMakeFiles/llama.dir/Unity/unity_0_cxx.cxx.o
+[ 55%] Building CXX object llama/src/CMakeFiles/llama.dir/llama.cpp.o
+[ 56%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-adapter.cpp.o
+[ 57%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-arch.cpp.o
+[ 58%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-batch.cpp.o
+[ 60%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-chat.cpp.o
+[ 61%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-context.cpp.o
+[ 62%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-cparams.cpp.o
+[ 63%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-grammar.cpp.o
+[ 65%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-graph.cpp.o
+[ 66%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-hparams.cpp.o
+[ 67%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-impl.cpp.o
+[ 68%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-io.cpp.o
+[ 70%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache.cpp.o
+[ 71%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-iswa.cpp.o
+[ 72%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-dsa.cpp.o
+[ 73%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-dsa-iswa.cpp.o
+[ 75%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-msa.cpp.o
+[ 76%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-kv-cache-dsv4.cpp.o
+[ 77%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory.cpp.o
+[ 78%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-moe-cache.cpp.o
+[ 80%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-hybrid.cpp.o
+[ 81%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-hybrid-iswa.cpp.o
+[ 82%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-hybrid-idx.cpp.o
+[ 83%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-memory-recurrent.cpp.o
+[ 85%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-mmap.cpp.o
+[ 86%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-model-loader.cpp.o
+[ 87%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-model-saver.cpp.o
+[ 88%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-model.cpp.o
+[ 90%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-quant.cpp.o
+[ 91%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-sampler.cpp.o
+[ 92%] Building CXX object llama/src/CMakeFiles/llama.dir/llama-vocab.cpp.o
+[ 93%] Building CXX object llama/src/CMakeFiles/llama.dir/unicode-data.cpp.o
+[ 95%] Building CXX object llama/src/CMakeFiles/llama.dir/unicode.cpp.o
+[ 96%] Linking CXX shared library ../../bin/libllama.dylib
+[ 96%] Built target llama
+[ 97%] Building CXX object CMakeFiles/llama_adapter.dir/src/backend/llama_backend.cpp.o
+/Users/suchir/Documents/projects/llm-inference-m1/engine/src/backend/llama_backend.cpp:147:22: warning: 'llama_batch_init' is deprecated: use llama_batch_ext_init instead [-Wdeprecated-declarations]
+  147 |         auto batch = llama_batch_init(int(inputs.size()), 0, 1);
+      |                      ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:990:5: note: 'llama_batch_init' has been explicitly marked deprecated here
+  990 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_init(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/src/backend/llama_backend.cpp:151:17: warning: 'llama_batch_free' is deprecated: use llama_batch_ext_free instead [-Wdeprecated-declarations]
+  151 |                 llama_batch_free(b);
+      |                 ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:997:5: note: 'llama_batch_free' has been explicitly marked deprecated here
+  997 |     DEPRECATED(LLAMA_API void llama_batch_free(struct llama_batch batch),
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/src/backend/llama_backend.cpp:163:13: warning: 'llama_decode' is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+  163 |         if (llama_decode(ctx.get(), batch) != 0) {
+      |             ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:1023:5: note: 'llama_decode' has been explicitly marked deprecated here
+ 1023 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+3 warnings generated.
+[ 98%] Linking CXX shared library libllama_adapter.dylib
+[ 98%] Built target llama_adapter
+[ 98%] Building CXX object CMakeFiles/engine_tests.dir/tests/test_engine.cpp.o
+[100%] Linking CXX executable engine_tests
+[100%] Built target engine_tests
+[ 12%] Built target ggml-base
+[ 34%] Built target ggml-cpu
+[ 37%] Built target ggml
+[ 97%] Built target llama
+[ 98%] Building CXX object CMakeFiles/upstream_chunk_repro.dir/tests/upstream_chunk_repro.cpp.o
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/upstream_chunk_repro.cpp:45:30: warning: 'llama_batch_init' is deprecated: use llama_batch_ext_init instead [-Wdeprecated-declarations]
+   45 |                 auto batch = llama_batch_init(count, 0, 1);
+      |                              ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:990:5: note: 'llama_batch_init' has been explicitly marked deprecated here
+  990 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_init(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/upstream_chunk_repro.cpp:54:30: warning: 'llama_decode' is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   54 |                 int status = llama_decode(ctx.get(), batch);
+      |                              ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:1023:5: note: 'llama_decode' has been explicitly marked deprecated here
+ 1023 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/upstream_chunk_repro.cpp:55:17: warning: 'llama_batch_free' is deprecated: use llama_batch_ext_free instead [-Wdeprecated-declarations]
+   55 |                 llama_batch_free(batch);
+      |                 ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:997:5: note: 'llama_batch_free' has been explicitly marked deprecated here
+  997 |     DEPRECATED(LLAMA_API void llama_batch_free(struct llama_batch batch),
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+3 warnings generated.
+[100%] Linking CXX executable upstream_chunk_repro
+[100%] Built target upstream_chunk_repro
+[ 12%] Built target ggml-base
+[ 34%] Built target ggml-cpu
+[ 37%] Built target ggml
+[ 97%] Built target llama
+[ 98%] Building CXX object CMakeFiles/m1_kernel_diag.dir/tests/m1_kernel_diag.cpp.o
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/m1_kernel_diag.cpp:64:22: warning: 'llama_batch_init' is deprecated: use llama_batch_ext_init instead [-Wdeprecated-declarations]
+   64 |         auto batch = llama_batch_init(count, 0, 1);
+      |                      ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:990:5: note: 'llama_batch_init' has been explicitly marked deprecated here
+  990 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_init(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/m1_kernel_diag.cpp:71:22: warning: 'llama_decode' is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   71 |         int status = llama_decode(ctx.get(), batch);
+      |                      ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:1023:5: note: 'llama_decode' has been explicitly marked deprecated here
+ 1023 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+/Users/suchir/Documents/projects/llm-inference-m1/engine/tests/m1_kernel_diag.cpp:72:9: warning: 'llama_batch_free' is deprecated: use llama_batch_ext_free instead [-Wdeprecated-declarations]
+   72 |         llama_batch_free(batch);
+      |         ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:997:5: note: 'llama_batch_free' has been explicitly marked deprecated here
+  997 |     DEPRECATED(LLAMA_API void llama_batch_free(struct llama_batch batch),
+      |     ^
+/Users/suchir/Documents/projects/llm-inference-m1/third_party/llama.cpp/src/../include/llama.h:30:56: note: expanded from macro 'DEPRECATED'
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                                        ^
+3 warnings generated.
+[100%] Linking CXX executable m1_kernel_diag
+[100%] Built target m1_kernel_diag

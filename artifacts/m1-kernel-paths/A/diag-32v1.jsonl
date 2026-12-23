@@ -1,0 +1,2 @@
+{"type":"system_info","info":"CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | SME = 1 | SME2 = 1 | REPACK = 1 | "}
+{"type":"compare","rep":0,"ref_chunk":32,"chunk":1,"threads":4,"max_abs":0.78018951416,"pass":false,"ref_ms":151.920958,"ms":320.842291,"tok_s":411.417084664}
