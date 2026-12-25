@@ -1,0 +1,80 @@
+{
+  "requests": 905,
+  "successes": 905,
+  "failures": 0,
+  "elapsed_s": 60.70608277601423,
+  "requests_per_s": 14.907896517374654,
+  "output_tokens_per_s": 134.1710686563719,
+  "ttft_mean_ms": 862.3645404512603,
+  "ttft_p50_ms": 1125.8922349952627,
+  "ttft_p95_ms": 1372.3176899948157,
+  "ttft_p99_ms": 1494.9580759857781,
+  "tpot_p50_ms": 23.068800001055934,
+  "tpot_p99_ms": 25.878982749418356,
+  "queue_p50_ms": 13.548709,
+  "reused_tokens": 302401,
+  "cache_hit_token_ratio": 0.3008776564255176,
+  "rejection_rate": 0.0,
+  "deadline_misses": 0,
+  "interrupted_streams": 0,
+  "goodput_requests_per_s": 5.534865447334679,
+  "goodput_targets_ms": {
+    "ttft": 1000,
+    "tpot": 100
+  },
+  "p99_warning": "unstable: fewer than 1000 successful samples",
+  "cpu": {
+    "method": "proc_stat",
+    "window": "load period only (release of all client processes to completion of the last request)",
+    "load_s": 60.70608277601423,
+    "client_processes": [
+      {
+        "process": 0,
+        "pid": 23867,
+        "threads": 4,
+        "requests": 226,
+        "load_s": 60.54231998999603,
+        "cpu_pct": 1.8829803684238942
+      },
+      {
+        "process": 1,
+        "pid": 23868,
+        "threads": 4,
+        "requests": 230,
+        "load_s": 60.70493521599565,
+        "cpu_pct": 1.9273556521178976
+      },
+      {
+        "process": 2,
+        "pid": 23869,
+        "threads": 4,
+        "requests": 220,
+        "load_s": 60.65832806599792,
+        "cpu_pct": 1.8793791987798427
+      },
+      {
+        "process": 3,
+        "pid": 23870,
+        "threads": 4,
+        "requests": 229,
+        "load_s": 60.57937559997663,
+        "cpu_pct": 1.8323067694352868
+      }
+    ],
+    "coordinator_pct": 0.9389503883871329,
+    "client_max_pct": 1.9273556521178976,
+    "client_total_pct": 8.460972377144055,
+    "monitored": {
+      "front": 12.404028815008967
+    }
+  },
+  "duration": {
+    "target_s": 60.0,
+    "last_issue_s": 59.96915674209595,
+    "issued": 905,
+    "trace_requests": 3600,
+    "trace_exhausted": false
+  },
+  "client_processes": 4,
+  "peak_process_rss_kib": 1216692
+}

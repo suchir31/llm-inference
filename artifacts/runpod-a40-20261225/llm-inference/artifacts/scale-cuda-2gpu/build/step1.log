@@ -1,0 +1,14 @@
+[  1%] Built target vendor-wuffs
+[  3%] Built target vendor-hash
+[  7%] Built target ggml-base
+[ 14%] Built target ggml-cpu
+[ 77%] Built target ggml-cuda
+[ 78%] Built target ggml
+[ 95%] Built target llama
+[ 96%] Built target llama_adapter
+[ 97%] Built target upstream_chunk_repro
+[ 98%] Built target numerical_repro
+[ 98%] Built target replay_repro
+[ 98%] Built target engine_tests
+[ 99%] Built target worker
+[100%] Built target serving_validation

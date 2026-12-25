@@ -1,0 +1,2 @@
+2026/12/25 20:29:28 admission limits: max-active 8, max-queue 16, tenant-limit 4 (workers 1 x slots 8)
+2026/12/25 20:29:28 gateway listen=127.0.0.1:8180 policy=least-loaded

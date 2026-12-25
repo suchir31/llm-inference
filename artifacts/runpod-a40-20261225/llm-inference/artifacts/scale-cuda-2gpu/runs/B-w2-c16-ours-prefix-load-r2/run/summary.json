@@ -1,0 +1,80 @@
+{
+  "requests": 891,
+  "successes": 890,
+  "failures": 1,
+  "elapsed_s": 61.44670407101512,
+  "requests_per_s": 14.484096640422083,
+  "output_tokens_per_s": 130.35686976379876,
+  "ttft_mean_ms": 896.3222754021762,
+  "ttft_p50_ms": 1108.356571989134,
+  "ttft_p95_ms": 1591.646086977562,
+  "ttft_p99_ms": 1876.4702059852425,
+  "tpot_p50_ms": 22.7029703783046,
+  "tpot_p99_ms": 26.786925376654835,
+  "queue_p50_ms": 14.8022,
+  "reused_tokens": 298155,
+  "cache_hit_token_ratio": 0.30162123118882195,
+  "rejection_rate": 0.001122334455667789,
+  "deadline_misses": 0,
+  "interrupted_streams": 0,
+  "goodput_requests_per_s": 5.940107049161865,
+  "goodput_targets_ms": {
+    "ttft": 1000,
+    "tpot": 100
+  },
+  "p99_warning": "unstable: fewer than 1000 successful samples",
+  "cpu": {
+    "method": "proc_stat",
+    "window": "load period only (release of all client processes to completion of the last request)",
+    "load_s": 61.44670407101512,
+    "client_processes": [
+      {
+        "process": 0,
+        "pid": 49056,
+        "threads": 4,
+        "requests": 235,
+        "load_s": 61.44548893900355,
+        "cpu_pct": 1.741380886499545
+      },
+      {
+        "process": 1,
+        "pid": 49057,
+        "threads": 4,
+        "requests": 215,
+        "load_s": 60.84653251100099,
+        "cpu_pct": 1.6106094456948998
+      },
+      {
+        "process": 2,
+        "pid": 49058,
+        "threads": 4,
+        "requests": 223,
+        "load_s": 61.4057684240106,
+        "cpu_pct": 1.6285114992698058
+      },
+      {
+        "process": 3,
+        "pid": 49059,
+        "threads": 4,
+        "requests": 218,
+        "load_s": 61.328516171022784,
+        "cpu_pct": 1.9566754177675507
+      }
+    ],
+    "coordinator_pct": 0.7811647626295056,
+    "client_max_pct": 1.9566754177675507,
+    "client_total_pct": 7.718342011861307,
+    "monitored": {
+      "front": 9.585542608099558
+    }
+  },
+  "duration": {
+    "target_s": 60.0,
+    "last_issue_s": 59.970538854599,
+    "issued": 891,
+    "trace_requests": 3600,
+    "trace_exhausted": false
+  },
+  "client_processes": 4,
+  "peak_process_rss_kib": 1217204
+}

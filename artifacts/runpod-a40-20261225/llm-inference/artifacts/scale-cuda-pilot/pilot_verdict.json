@@ -1,0 +1,275 @@
+{
+ "checks": {
+  "integration failures = 0": true,
+  "all runs ok, 0 failed requests": true,
+  "ours scaling >= 1.7x": true,
+  "client CPU < 70% of a core (each client process)": true,
+  "gateway/dispatcher CPU < 70% of a core": true,
+  "done within 60 min": true
+ },
+ "ours_scaling": 2.0151461635925485,
+ "upstream_scaling": 1.8284204565576931,
+ "elapsed_min": 26.803271611531574,
+ "reps": 3,
+ "median_tok_s": {
+  "ours-w1": 66.58130863181424,
+  "ours-w2": 134.1710686563719,
+  "upstream-w1": 70.3420645218476,
+  "upstream-w2": 128.6148697282473
+ },
+ "runs": {
+  "B-w1-c8-ours-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 69.33455269354968,
+   "ttft_mean": 825.0038105461888,
+   "ttft_p95": 1317.111479002051,
+   "cache_hit_token_ratio": 0.32122958915949007,
+   "cpu_client_pct": 1.8601349785283827,
+   "cpu_client_total_pct": 4.318541801279469,
+   "cpu_client_processes": [
+    1.799959028890216,
+    1.8601349785283827
+   ],
+   "cpu_front_pct": 6.831395861306533,
+   "cpu_method": "proc_stat",
+   "load_s": 60.74893161302316,
+   "last_issue_s": 59.832911014556885,
+   "trace_exhausted": false,
+   "successes": 468,
+   "requests": 468
+  },
+  "B-w1-c8-upstream-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 71.27586511818075,
+   "ttft_mean": 511.27202181655883,
+   "ttft_p95": 1223.5294150013942,
+   "cache_hit_token_ratio": 0.8017059359350536,
+   "cpu_client_pct": 2.1386623642786198,
+   "cpu_client_total_pct": 4.6747846811074645,
+   "cpu_client_processes": [
+    1.8730910134039072,
+    2.1386623642786198
+   ],
+   "cpu_front_pct": 3.0996713435115812,
+   "cpu_method": "proc_stat",
+   "load_s": 60.328976616001455,
+   "last_issue_s": 59.95715093612671,
+   "trace_exhausted": false,
+   "successes": 430,
+   "requests": 430
+  },
+  "B-w2-c16-ours-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 136.7342296188421,
+   "ttft_mean": 842.6431875661758,
+   "ttft_p95": 1374.5287760102656,
+   "cache_hit_token_ratio": 0.3169476185088811,
+   "cpu_client_pct": 1.923379118972695,
+   "cpu_client_total_pct": 8.324386752651648,
+   "cpu_client_processes": [
+    1.923379118972695,
+    1.7629391550107962,
+    1.8787185060406095,
+    1.8231516437057464
+   ],
+   "cpu_front_pct": 12.679738770660192,
+   "cpu_method": "proc_stat",
+   "load_s": 60.8845350809861,
+   "last_issue_s": 59.891201972961426,
+   "trace_exhausted": false,
+   "successes": 925,
+   "requests": 925
+  },
+  "B-w2-c16-upstream-least-loaded-r0": {
+   "status": "ok",
+   "output_tok_s": 134.25399071358433,
+   "ttft_mean": 509.2016639381981,
+   "ttft_p95": 1340.3132229868788,
+   "cache_hit_token_ratio": 0.7982595262043556,
+   "cpu_client_pct": 1.9363032709814845,
+   "cpu_client_total_pct": 7.823458103556886,
+   "cpu_client_processes": [
+    1.9363032709814845,
+    1.488059864933998,
+    1.7031374812179334,
+    1.8527366087888886
+   ],
+   "cpu_front_pct": 5.042791523108772,
+   "cpu_method": "proc_stat",
+   "load_s": 60.48237342399079,
+   "last_issue_s": 59.72358322143555,
+   "trace_exhausted": false,
+   "successes": 812,
+   "requests": 812
+  },
+  "B-w1-c8-upstream-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 61.569655166110124,
+   "ttft_mean": 611.3207212448775,
+   "ttft_p95": 1473.8359960028902,
+   "cache_hit_token_ratio": 0.7922251815274551,
+   "cpu_client_pct": 1.9917028288197618,
+   "cpu_client_total_pct": 4.414699813284783,
+   "cpu_client_processes": [
+    1.643004048398397,
+    1.9917028288197618
+   ],
+   "cpu_front_pct": 3.003802583575723,
+   "cpu_method": "proc_stat",
+   "load_s": 60.25695596297737,
+   "last_issue_s": 59.86856293678284,
+   "trace_exhausted": false,
+   "successes": 371,
+   "requests": 371
+  },
+  "B-w1-c8-ours-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 65.86334340200115,
+   "ttft_mean": 873.9529579105124,
+   "ttft_p95": 1352.1786320197862,
+   "cache_hit_token_ratio": 0.30451831623329845,
+   "cpu_client_pct": 2.3458377616648747,
+   "cpu_client_total_pct": 5.387767057325836,
+   "cpu_client_processes": [
+    2.3458377616648747,
+    2.282031177654427
+   ],
+   "cpu_front_pct": 7.252071169671056,
+   "cpu_method": "proc_stat",
+   "load_s": 60.53443074799725,
+   "last_issue_s": 59.72592759132385,
+   "trace_exhausted": false,
+   "successes": 443,
+   "requests": 443
+  },
+  "B-w2-c16-upstream-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 120.31784859461578,
+   "ttft_mean": 605.5440059941603,
+   "ttft_p95": 1442.658556974493,
+   "cache_hit_token_ratio": 0.7941533595857493,
+   "cpu_client_pct": 2.038995835368876,
+   "cpu_client_total_pct": 8.537931270790361,
+   "cpu_client_processes": [
+    1.640802597917837,
+    1.8067336294944953,
+    1.9907459972577184,
+    2.038995835368876
+   ],
+   "cpu_front_pct": 6.131901374656727,
+   "cpu_method": "proc_stat",
+   "load_s": 60.34017466902151,
+   "last_issue_s": 59.877721548080444,
+   "trace_exhausted": false,
+   "successes": 726,
+   "requests": 726
+  },
+  "B-w2-c16-ours-least-loaded-r1": {
+   "status": "ok",
+   "output_tok_s": 129.28937519049043,
+   "ttft_mean": 898.3156804642389,
+   "ttft_p95": 1397.7677160000894,
+   "cache_hit_token_ratio": 0.28323480025908765,
+   "cpu_client_pct": 2.0122049370111648,
+   "cpu_client_total_pct": 8.851471691765138,
+   "cpu_client_processes": [
+    1.9309873614669948,
+    2.0121119917192134,
+    2.0122049370111648,
+    1.974670009348411
+   ],
+   "cpu_front_pct": 12.489580726687315,
+   "cpu_method": "proc_stat",
+   "load_s": 60.77065488501103,
+   "last_issue_s": 59.89483094215393,
+   "trace_exhausted": false,
+   "successes": 873,
+   "requests": 873
+  },
+  "B-w1-c8-ours-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 66.58130863181424,
+   "ttft_mean": 866.856721516824,
+   "ttft_p95": 1344.7652620088775,
+   "cache_hit_token_ratio": 0.2989544313997694,
+   "cpu_client_pct": 1.9028287278531955,
+   "cpu_client_total_pct": 4.382205819960224,
+   "cpu_client_processes": [
+    1.8232419984207584,
+    1.9028287278531955
+   ],
+   "cpu_front_pct": 6.692577955599953,
+   "cpu_method": "proc_stat",
+   "load_s": 60.96305529898382,
+   "last_issue_s": 59.97515153884888,
+   "trace_exhausted": false,
+   "successes": 451,
+   "requests": 451
+  },
+  "B-w1-c8-upstream-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 70.3420645218476,
+   "ttft_mean": 529.6662525305784,
+   "ttft_p95": 1311.5990690130275,
+   "cache_hit_token_ratio": 0.7998297836124173,
+   "cpu_client_pct": 2.145570658114963,
+   "cpu_client_total_pct": 4.490331065533809,
+   "cpu_client_processes": [
+    2.145570658114963,
+    1.7128458797994104
+   ],
+   "cpu_front_pct": 3.059796660052,
+   "cpu_method": "proc_stat",
+   "load_s": 60.13471496399143,
+   "last_issue_s": 59.89147424697876,
+   "trace_exhausted": false,
+   "successes": 423,
+   "requests": 423
+  },
+  "B-w2-c16-ours-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 134.1710686563719,
+   "ttft_mean": 862.3645404512603,
+   "ttft_p95": 1372.3176899948157,
+   "cache_hit_token_ratio": 0.3008776564255176,
+   "cpu_client_pct": 1.9273556521178976,
+   "cpu_client_total_pct": 8.460972377144055,
+   "cpu_client_processes": [
+    1.8829803684238942,
+    1.9273556521178976,
+    1.8793791987798427,
+    1.8323067694352868
+   ],
+   "cpu_front_pct": 12.404028815008967,
+   "cpu_method": "proc_stat",
+   "load_s": 60.70608277601423,
+   "last_issue_s": 59.96915674209595,
+   "trace_exhausted": false,
+   "successes": 905,
+   "requests": 905
+  },
+  "B-w2-c16-upstream-least-loaded-r2": {
+   "status": "ok",
+   "output_tok_s": 128.6148697282473,
+   "ttft_mean": 558.5735048572161,
+   "ttft_p95": 1467.873765999684,
+   "cache_hit_token_ratio": 0.8008593344684348,
+   "cpu_client_pct": 1.9065526519688323,
+   "cpu_client_total_pct": 7.807982358103619,
+   "cpu_client_processes": [
+    1.9065526519688323,
+    1.5912553871129616,
+    1.641718359369732,
+    1.7734555775225371
+   ],
+   "cpu_front_pct": 5.486020860831167,
+   "cpu_method": "proc_stat",
+   "load_s": 60.335169769998174,
+   "last_issue_s": 59.95807909965515,
+   "trace_exhausted": false,
+   "successes": 776,
+   "requests": 776
+  }
+ },
+ "verdict": "PASS"
+}

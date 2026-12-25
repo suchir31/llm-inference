@@ -1,0 +1,23 @@
+{
+ "prefill_ms_per_token": 0.18351200399229878,
+ "prefill_rate_tok_per_ms": 5.44923480886823,
+ "load_penalty_ms": 25.318877651667492,
+ "uncached_range": [
+  96,
+  1175
+ ],
+ "prefill_points": 160,
+ "queue_mean_ttft_ms": {
+  "1": 46.44142422815397,
+  "2": 49.41435301873793,
+  "4": 77.53863587155745,
+  "8": 136.67699024942218,
+  "12": 229.5295925202178,
+  "16": 457.4905240692065
+ },
+ "measured": "2026-12-25 20:00:24",
+ "dry_run": false,
+ "gpu0_name": "NVIDIA A40",
+ "rule": "one worker, measured once, set before the matrix; no tuning after routing results",
+ "adopted_from": "/workspace/llm-inference/artifacts/scale-cuda-pilot/calibration.json"
+}

@@ -1,0 +1,59 @@
+{
+ "processes": [
+  {
+   "name": "upstream0",
+   "pid": 31143,
+   "args": [
+    "/workspace/llm-inference/build-baseline-cuda/bin/llama-server",
+    "-m",
+    "/workspace/llm-inference/models/smollm2-1.7b-instruct-q4_k_m.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "9301",
+    "--alias",
+    "cluster-model",
+    "-np",
+    "8",
+    "-c",
+    "16384",
+    "--kv-unified",
+    "--kv-unified-per-slot",
+    "2048",
+    "-b",
+    "128",
+    "-ub",
+    "128",
+    "-t",
+    "4",
+    "-tb",
+    "4",
+    "-ngl",
+    "99",
+    "--cache-ram",
+    "8192",
+    "--no-context-shift"
+   ],
+   "env": {
+    "CUDA_VISIBLE_DEVICES": "0"
+   }
+  },
+  {
+   "name": "front",
+   "pid": 31248,
+   "args": [
+    "/usr/local/bin/python3",
+    "bench/dispatch.py",
+    "--urls",
+    "http://127.0.0.1:9301",
+    "--policy",
+    "least-loaded",
+    "--listen",
+    "127.0.0.1:8190",
+    "--log",
+    "/workspace/llm-inference/artifacts/scale-cuda-2gpu/runs/B-w1-c4-upstream-least-loaded-r1/dispatch.jsonl"
+   ],
+   "env": {}
+  }
+ ]
+}

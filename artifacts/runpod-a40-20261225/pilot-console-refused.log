@@ -1,0 +1,6 @@
+== estimate
+case B: 12 runs, 0.40 h
+runs: 12 (3 reps, 60 s of load each); run time 0.40 h + setup 0.9 h = wall 1.30 h
+GPU-hours on one 2-GPU host (all 2 billed throughout): 2.6 (budget 2.0)
+assumptions: per run 50 s overhead + 60 s load + 10 s drain
+STOP: estimate 2.6 GPU-hours exceeds the remaining budget of 2.0

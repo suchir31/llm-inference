@@ -1,0 +1,13 @@
+{
+ "gpus": [
+  "0, NVIDIA A40, 46068 MiB, 595.112.13",
+  "1, NVIDIA A40, 46068 MiB, 595.112.13"
+ ],
+ "host_ram_bytes": 99999997952,
+ "host_cpus": 16,
+ "gpu0_name": "NVIDIA A40",
+ "model": "/workspace/llm-inference/models/smollm2-1.7b-instruct-q4_k_m.gguf",
+ "model_sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+ "started": 1798228115.5209363,
+ "hostname": "161e676c53e5"
+}

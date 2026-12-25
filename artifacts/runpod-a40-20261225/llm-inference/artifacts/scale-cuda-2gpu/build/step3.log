@@ -1,0 +1,19 @@
+[  1%] Built target vendor-wuffs
+[  1%] Provisioning UI assets
+[  1%] Built target llama-common-base
+[  1%] Built target cpp-httplib
+[  2%] Built target vendor-hash
+-- UI: HF stamp matches 'ggml-org/llama-ui|b0', skipping HF fetch
+[  4%] Built target ggml-base
+-- UI: assets unchanged, skipping embedding
+[  4%] Built target llama-ui-assets
+[  9%] Built target ggml-cpu
+[ 10%] Built target llama-ui
+[ 58%] Built target ggml-cuda
+[ 59%] Built target ggml
+[ 72%] Built target llama
+[ 76%] Built target mtmd
+[ 94%] Built target llama-common
+[ 97%] Built target server-context
+[ 98%] Built target llama-server-impl
+[100%] Built target llama-server

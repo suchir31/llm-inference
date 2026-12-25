@@ -1,0 +1,97 @@
+== estimate
+phase scaling: 12 runs, 0 to run (12 adopted from the pilot), 0 min
+phase load: 12 runs, 12 to run (0 adopted from the pilot), 24 min
+phase routing: 18 runs, 18 to run (0 adopted from the pilot), 36 min
+2gpu mode: 42 runs kept, 42 of the full 84 dropped (B at 4 workers, Case A): not tested on GPU
+case B: 30 runs, 1.00 h
+runs: 30 (3 reps, 60 s of load each); run time 1.00 h + setup 0.15 h = wall 1.15 h
+GPU-hours on one 2-GPU host (all 2 billed throughout): 2.3 (budget 16.0)
+assumptions: per run 50 s overhead + 60 s load + 10 s drain
+pilot on this host already used 0.9 GPU-hours; remaining budget 15.1
+== preflight
+preflight ok ['0, NVIDIA A40, 46068 MiB, 595.112.13', '1, NVIDIA A40, 46068 MiB, 595.112.13']
+== build
+build ok
+== validate
+validate: {"integration_comparisons": 2961, "integration_failures": 0, "retained": 4, "exit": 1}
+  reported, not gated: full_prefix_hit {"max_abs": 1.2564115524291992, "max_margin_delta": 0.2804117202758789, "next_token_flips": 4, "trajectory_changes": 4, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: cross_tenant_miss {"max_abs": 1.1500434875488281, "max_margin_delta": 0.27031517028808594, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 4, "min_top5_overlap": 0.8}
+  reported, not gated: fixed_chunk16 {"max_abs": 0.777191162109375, "max_margin_delta": 0.2856407165527344, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: mixed_batch {"max_abs": 1.3285636901855469, "max_margin_delta": 0.2450847625732422, "next_token_flips": 3, "trajectory_changes": 3, "strict_failures": 7, "min_top5_overlap": 0.8}
+  reported, not gated: eviction_during_decode {"max_abs": 1.026534080505371, "max_margin_delta": 0.22097396850585938, "next_token_flips": 0, "trajectory_changes": 0, "strict_failures": 3, "min_top5_overlap": 0.8}
+  reported, not gated: cancel_id_reuse {"max_abs": 1.1500434875488281, "max_margin_delta": 0.2884998321533203, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 4, "min_top5_overlap": 0.8}
+  reported, not gated: after_eviction {"max_abs": 0.9345531463623047, "max_margin_delta": 0.3432807922363281, "next_token_flips": 2, "trajectory_changes": 2, "strict_failures": 5, "min_top5_overlap": 0.8}
+  reported, not gated: shared_conversation {"max_abs": 0.9808154106140137, "max_margin_delta": 0.18196868896484375, "next_token_flips": 1, "trajectory_changes": 1, "strict_failures": 1, "min_top5_overlap": 0.8}
+validate ok: 0 integration failures (margin/flips/trajectories reported, not gating)
+== calibrate
+calibration adopted from the pilot: {"prefill_ms_per_token": 0.18351200399229878, "prefill_rate_tok_per_ms": 5.44923480886823, "load_penalty_ms": 25.318877651667492, "uncached_range": [96, 1175], "prefill_points": 160, "queue_mean_ttft_ms": {"1": 46.44142422815397, "2": 49.41435301873793, "4": 77.53863587155745, "8": 136.67699024942218, "12": 229.5295925202178, "16": 457.4905240692065}, "measured": "2026-12-25 20:00:24", "dry_run": false, "gpu0_name": "NVIDIA A40", "rule": "one worker, measured once, set before the matrix; no tuning after routing results", "adopted_from": "/workspace/llm-inference/artifacts/scale-cuda-pilot/calibration.json"}
+== run
+2gpu: 12 scaling runs adopted from the pilot, 30 to run
+B-w1-c8-ours-least-loaded-r0 adopted from the pilot
+B-w1-c8-upstream-least-loaded-r0 adopted from the pilot
+B-w2-c16-ours-least-loaded-r0 adopted from the pilot
+B-w2-c16-upstream-least-loaded-r0 adopted from the pilot
+B-w1-c8-upstream-least-loaded-r1 adopted from the pilot
+B-w1-c8-ours-least-loaded-r1 adopted from the pilot
+B-w2-c16-upstream-least-loaded-r1 adopted from the pilot
+B-w2-c16-ours-least-loaded-r1 adopted from the pilot
+B-w1-c8-ours-least-loaded-r2 adopted from the pilot
+B-w1-c8-upstream-least-loaded-r2 adopted from the pilot
+B-w2-c16-ours-least-loaded-r2 adopted from the pilot
+B-w2-c16-upstream-least-loaded-r2 adopted from the pilot
+B-w1-c4-ours-least-loaded-r0 ok ttft mean/p95 413.7064783273254 657.7895230147988 tok/s 64.89940991444072 hit 0.33730334933789263
+B-w1-c4-upstream-least-loaded-r0 ok ttft mean/p95 338.9975952528915 593.6118510144297 tok/s 74.8662778501345 hit 0.8299776823690715
+B-w2-c8-ours-least-loaded-r0 ok ttft mean/p95 423.04651543588164 814.5857739727944 tok/s 129.2591918495186 hit 0.33048057179987006
+B-w2-c8-upstream-least-loaded-r0 ok ttft mean/p95 361.4321857674681 666.2783549982123 tok/s 137.51573651973027 hit 0.823607565484759
+B-w1-c4-upstream-least-loaded-r1 ok ttft mean/p95 341.1156883784387 617.9818360251375 tok/s 73.76174042999097 hit 0.8306862335957473
+B-w1-c4-ours-least-loaded-r1 ok ttft mean/p95 435.24913245098116 648.2140150037594 tok/s 62.605806544228535 hit 0.29204615358326785
+B-w2-c8-upstream-least-loaded-r1 ok ttft mean/p95 359.9934260759401 611.0546650015749 tok/s 139.47442867696637 hit 0.8268678214894057
+B-w2-c8-ours-least-loaded-r1 ok ttft mean/p95 436.886071445288 781.486608000705 tok/s 125.60796902706514 hit 0.3073404651657885
+B-w1-c4-ours-least-loaded-r2 ok ttft mean/p95 420.110801696537 647.3845050204545 tok/s 64.49845109206224 hit 0.31945927751297576
+B-w1-c4-upstream-least-loaded-r2 ok ttft mean/p95 351.0570780670088 625.066611013608 tok/s 72.08122090135457 hit 0.8254493674804466
+B-w2-c8-ours-least-loaded-r2 ok ttft mean/p95 427.1446806482459 712.4047259858344 tok/s 127.51307960916441 hit 0.3195477636357722
+B-w2-c8-upstream-least-loaded-r2 ok ttft mean/p95 371.8116349207195 657.5760350096971 tok/s 134.20298179218454 hit 0.8264853821298898
+B-w2-c16-ours-round-robin-r0 ok ttft mean/p95 832.6825075852412 1659.295787976589 tok/s 138.39251163965295 hit 0.3454306316611447
+B-w2-c16-ours-prefix-only-r0 ok ttft mean/p95 775.6439164483767 1448.96540598711 tok/s 146.5378763052341 hit 0.3746136539868724
+B-w2-c16-ours-prefix-load-r0 ok ttft mean/p95 888.5464113549383 1583.0667830014136 tok/s 132.36253374791406 hit 0.2956933366701111
+B-w2-c8-ours-round-robin-r0 ok ttft mean/p95 433.178276986876 937.7172699896619 tok/s 124.49851720936026 hit 0.3410385968396726
+B-w2-c8-ours-prefix-only-r0 ok ttft mean/p95 378.73406866405634 858.7296580080874 tok/s 139.02449552186243 hit 0.43375572305029514
+B-w2-c8-ours-prefix-load-r0 ok ttft mean/p95 419.23498748164104 926.4956139959395 tok/s 129.00384219730472 hit 0.3759611539441759
+B-w2-c16-ours-prefix-only-r1 ok ttft mean/p95 841.1967120914082 1434.5139140204992 tok/s 136.78030820041974 hit 0.32834495841008887
+B-w2-c16-ours-prefix-load-r1 ok ttft mean/p95 884.0915847019443 1616.2034790031612 tok/s 132.28796365750807 hit 0.3083024245303041
+B-w2-c16-ours-round-robin-r1 ok ttft mean/p95 941.3129144759766 1792.7275570109487 tok/s 125.12560813705208 hit 0.263979777883013
+B-w2-c8-ours-prefix-only-r1 ok ttft mean/p95 411.71415319806414 871.0978500021156 tok/s 130.87830633666 hit 0.37135622890650716
+B-w2-c8-ours-prefix-load-r1 ok ttft mean/p95 410.57826127817685 938.6796239996329 tok/s 132.34601687632102 hit 0.3849692601229595
+B-w2-c8-ours-round-robin-r1 ok ttft mean/p95 443.73083777307596 943.0066060158424 tok/s 122.40509557784584 hit 0.3207940451010238
+B-w2-c16-ours-prefix-load-r2 ok ttft mean/p95 896.3222754021762 1591.646086977562 tok/s 130.35686976379876 hit 0.30162123118882195
+B-w2-c16-ours-round-robin-r2 ok ttft mean/p95 890.1638315573662 1817.4653090245556 tok/s 130.80955097234232 hit 0.30820997319229465
+B-w2-c16-ours-prefix-only-r2 ok ttft mean/p95 823.7269620017253 1460.8735240180977 tok/s 138.53828575908477 hit 0.3397111972082333
+B-w2-c8-ours-prefix-load-r2 ok ttft mean/p95 419.85059736854845 895.6979840004351 tok/s 129.7813423534601 hit 0.37111283274068657
+B-w2-c8-ours-round-robin-r2 ok ttft mean/p95 449.71877236984244 921.4656570111401 tok/s 120.37045502468044 hit 0.31018911187542436
+B-w2-c8-ours-prefix-only-r2 ok ttft mean/p95 417.0006948858975 873.3326740039047 tok/s 129.22630213174315 hit 0.36697330597188527
+== summarize
+
+### Case B
+
+Primary: TTFT mean and p95. Secondary: TTFT p50, tok/s, prefix-hit rate. Medians over reps; every row reported, losses included.
+
+| workers | req/worker | system | policy | n | **TTFT mean** | **TTFT p95** | TTFT p50 | tok/s | hit rate | TPOT p50 | TPOT p95 | E2E p50 | E2E p95 | failures | mean vs RR | p95 vs RR |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 4 | ours | least-loaded | 3 | 420.1 | 648.2 | 584.1 | 64 | 32% | 15.72 | 18.87 | 722 | 794 | 0 | — | — |
+| 1 | 4 | upstream | least-loaded | 3 | 341.1 | 618.0 | 341.8 | 74 | 83% | 9.83 | 33.12 | 534 | 892 | 0 | — | — |
+| 1 | 8 | ours | least-loaded | 3 | 866.9 | 1344.8 | 1179.8 | 67 | 30% | 23.43 | 25.70 | 1388 | 1555 | 0 | — | — |
+| 1 | 8 | upstream | least-loaded | 3 | 529.7 | 1311.6 | 296.7 | 70 | 80% | 61.20 | 98.86 | 1043 | 1940 | 0 | — | — |
+| 2 | 4 | ours | least-loaded | 3 | 427.1 | 781.5 | 531.8 | 128 | 32% | 15.04 | 21.39 | 661 | 932 | 0 | -4% | -17% |
+| 2 | 4 | ours | prefix-load | 3 | 419.2 | 926.5 | 431.1 | 130 | 38% | 14.62 | 23.06 | 545 | 1085 | 0 | -6% | -1% |
+| 2 | 4 | ours | prefix-only | 3 | 411.7 | 871.1 | 451.6 | 131 | 37% | 15.39 | 23.29 | 572 | 1015 | 0 | -7% | -7% |
+| 2 | 4 | ours | round-robin | 3 | 443.7 | 937.7 | 449.2 | 122 | 32% | 16.31 | 23.15 | 568 | 1128 | 0 | — | — |
+| 2 | 4 | upstream | least-loaded | 3 | 361.4 | 657.6 | 355.2 | 138 | 83% | 18.32 | 37.47 | 563 | 933 | 0 | -19% | -30% |
+| 2 | 8 | ours | least-loaded | 3 | 862.4 | 1374.5 | 1125.9 | 134 | 30% | 23.07 | 25.43 | 1333 | 1573 | 0 | -3% | -23% |
+| 2 | 8 | ours | prefix-load | 3 | 888.5 | 1591.6 | 1085.9 | 132 | 30% | 22.70 | 25.68 | 1285 | 1788 | 1 | -0% | -11% |
+| 2 | 8 | ours | prefix-only | 3 | 823.7 | 1449.0 | 1071.2 | 139 | 34% | 23.30 | 25.79 | 1276 | 1643 | 0 | -7% | -19% |
+| 2 | 8 | ours | round-robin | 3 | 890.2 | 1792.7 | 889.6 | 131 | 31% | 22.74 | 25.46 | 1078 | 2004 | 0 | — | — |
+| 2 | 8 | upstream | least-loaded | 3 | 558.6 | 1442.7 | 314.2 | 129 | 80% | 68.12 | 116.49 | 1094 | 2149 | 0 | -37% | -20% |
+
+"vs RR": change against ours round-robin at the same workers and load; positive = slower (a loss).
+Hit rate: reused prompt tokens / prompt tokens (ours: gateway x_cluster.reused_tokens; llama-server: usage.prompt_tokens_details.cached_tokens, which includes prompts restored from its RAM cache).
+

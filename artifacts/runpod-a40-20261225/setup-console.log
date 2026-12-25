@@ -1,0 +1,30 @@
+
+== bundle
+bundle ok: repo_commit 872b8c18587834212dd649ce15ec895a94fd294d
+
+== host
+0, NVIDIA A40, 46068 MiB, 595.112.13
+1, NVIDIA A40, 46068 MiB, 595.112.13
+Build cuda_13.2.r13.2/compiler.37953736_0
+GPUs: 2, RAM: 541 GB, CPUs: 96
+
+== packages
+available to this process (container limits applied): 16 CPUs, 100 GB RAM
+
+== cmake (>= 3.24 for CUDA architecture 'native')
+cmake version 3.28.3
+
+== go (go1.24.1)
+.tools/go1.24.1.linux-amd64.tar.gz: OK
+go version go1.24.1 linux/amd64
+
+== plan
+== estimate
+case B: 72 runs, 2.40 h
+case A: 12 runs, 0.40 h
+runs: 84 (3 reps, 60 s of load each); run time 2.80 h + setup 0.9 h = wall 3.70 h
+GPU-hours on one 4-GPU host (all 4 billed throughout): 14.8 (budget 16.0)
+assumptions: per run 50 s overhead + 60 s load + 10 s drain
+
+setup ok. Next: 'source .tools/env.sh', then 'python3 bench/scale_cuda.py pilot' (2+ GPUs, >= 32 GB RAM)
+or 'python3 bench/scale_cuda.py all' (4+ GPUs, >= 64 GB RAM). See docs/GPU_RUNBOOK.md.

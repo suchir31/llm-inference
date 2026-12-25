@@ -1,0 +1,80 @@
+{
+ "comparisons": 51,
+ "evictions": 90,
+ "failures": 38,
+ "high_precision_control": false,
+ "integration_comparisons": 2961,
+ "integration_failures": 0,
+ "integration_max_abs": 0.0,
+ "multi_token_failures": 16,
+ "serving_strict_failures": 38,
+ "type": "summary",
+ "exit": 1,
+ "retained": 4,
+ "reported_not_gated": {
+  "full_prefix_hit": {
+   "max_abs": 1.2564115524291992,
+   "max_margin_delta": 0.2804117202758789,
+   "next_token_flips": 4,
+   "trajectory_changes": 4,
+   "strict_failures": 7,
+   "min_top5_overlap": 0.8
+  },
+  "cross_tenant_miss": {
+   "max_abs": 1.1500434875488281,
+   "max_margin_delta": 0.27031517028808594,
+   "next_token_flips": 2,
+   "trajectory_changes": 2,
+   "strict_failures": 4,
+   "min_top5_overlap": 0.8
+  },
+  "fixed_chunk16": {
+   "max_abs": 0.777191162109375,
+   "max_margin_delta": 0.2856407165527344,
+   "next_token_flips": 2,
+   "trajectory_changes": 2,
+   "strict_failures": 7,
+   "min_top5_overlap": 0.8
+  },
+  "mixed_batch": {
+   "max_abs": 1.3285636901855469,
+   "max_margin_delta": 0.2450847625732422,
+   "next_token_flips": 3,
+   "trajectory_changes": 3,
+   "strict_failures": 7,
+   "min_top5_overlap": 0.8
+  },
+  "eviction_during_decode": {
+   "max_abs": 1.026534080505371,
+   "max_margin_delta": 0.22097396850585938,
+   "next_token_flips": 0,
+   "trajectory_changes": 0,
+   "strict_failures": 3,
+   "min_top5_overlap": 0.8
+  },
+  "cancel_id_reuse": {
+   "max_abs": 1.1500434875488281,
+   "max_margin_delta": 0.2884998321533203,
+   "next_token_flips": 2,
+   "trajectory_changes": 2,
+   "strict_failures": 4,
+   "min_top5_overlap": 0.8
+  },
+  "after_eviction": {
+   "max_abs": 0.9345531463623047,
+   "max_margin_delta": 0.3432807922363281,
+   "next_token_flips": 2,
+   "trajectory_changes": 2,
+   "strict_failures": 5,
+   "min_top5_overlap": 0.8
+  },
+  "shared_conversation": {
+   "max_abs": 0.9808154106140137,
+   "max_margin_delta": 0.18196868896484375,
+   "next_token_flips": 1,
+   "trajectory_changes": 1,
+   "strict_failures": 1,
+   "min_top5_overlap": 0.8
+  }
+ }
+}

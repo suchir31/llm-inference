@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "config": {
+    "url": "http://127.0.0.1:8180",
+    "model": "cluster-model",
+    "requests": 3600,
+    "concurrency": 16,
+    "rate": 0,
+    "seed": 42,
+    "workload": "shared",
+    "max_tokens": 16,
+    "timeout_ms": 120000,
+    "warmup": 0,
+    "output": "/workspace/llm-inference/artifacts/scale-cuda-2gpu/runs/B-w2-c16-ours-prefix-only-r1/run",
+    "policy": "ours-prefix-only",
+    "backend": "worker-cuda",
+    "llama_server": false,
+    "ttft_target_ms": 1000,
+    "tpot_target_ms": 100,
+    "trace": "/workspace/llm-inference/artifacts/scale-cuda-2gpu/traces/B-w2-r1.jsonl",
+    "arrival": "fixed",
+    "host_gate": false,
+    "host_workers": 1,
+    "state": "artifacts/scale-cuda-2gpu/runs/B-w2-c16-ours-prefix-only-r1/state.json",
+    "processes": 4,
+    "duration_s": 60.0,
+    "cpu_pid": [
+      "front=44200"
+    ]
+  },
+  "git_commit": null,
+  "source_tree_sha256": "7da583feaf1215eb55d4ddd498f594b52ceb212843b6b6dc1c3c733e30983d5f",
+  "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpu": null,
+  "memory_bytes": null,
+  "python": "3.12.3",
+  "clang": null,
+  "power_state": null,
+  "dependencies": {
+    "llama_cpp": {
+      "repository": "https://github.com/ggml-org/llama.cpp.git",
+      "commit": "e1c548b6be9366e4186d13419877fcdf4cf3e9aa"
+    },
+    "httplib": {
+      "version": "0.18.3",
+      "sha256": "a0a0c13dc086663863dbe6730a19716f7d3744904b6205496e8301750814dbd5"
+    },
+    "json": {
+      "version": "3.11.3",
+      "sha256": "9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6"
+    },
+    "go": "1.24.1",
+    "model": {
+      "name": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "repository": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "revision": "f0a2b81d63eb57be0e90e82e327e03a7fc66a7dc",
+      "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/f0a2b81d63eb57be0e90e82e327e03a7fc66a7dc/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "fingerprint": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d:smollm-chat-v1"
+    }
+  },
+  "cluster": {
+    "processes": [
+      {
+        "name": "ours0",
+        "pid": 44158,
+        "args": [
+          "/workspace/llm-inference/build-cuda/worker",
+          "--backend",
+          "llama",
+          "--model",
+          "/workspace/llm-inference/models/smollm2-1.7b-instruct-q4_k_m.gguf",
+          "--fingerprint",
+          "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33:smollm-chat-v1",
+          "--port",
+          "9201",
+          "--slots",
+          "8",
+          "--context",
+          "2048",
+          "--budget",
+          "128",
+          "--chunk",
+          "32",
+          "--retained",
+          "4",
+          "--gpu-layers",
+          "99"
+        ],
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0"
+        }
+      },
+      {
+        "name": "ours1",
+        "pid": 44159,
+        "args": [
+          "/workspace/llm-inference/build-cuda/worker",
+          "--backend",
+          "llama",
+          "--model",
+          "/workspace/llm-inference/models/smollm2-1.7b-instruct-q4_k_m.gguf",
+          "--fingerprint",
+          "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33:smollm-chat-v1",
+          "--port",
+          "9202",
+          "--slots",
+          "8",
+          "--context",
+          "2048",
+          "--budget",
+          "128",
+          "--chunk",
+          "32",
+          "--retained",
+          "4",
+          "--gpu-layers",
+          "99"
+        ],
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "1"
+        }
+      },
+      {
+        "name": "front",
+        "pid": 44200,
+        "args": [
+          "/workspace/llm-inference/build-cuda/gateway",
+          "-listen",
+          "127.0.0.1:8180",
+          "-workers",
+          "http://127.0.0.1:9201,http://127.0.0.1:9202",
+          "-policy",
+          "prefix-only",
+          "-fingerprint",
+          "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33:smollm-chat-v1",
+          "-serving-config",
+          "c32-b128-w0",
+          "-worker-slots",
+          "8",
+          "-tenant-limit",
+          "16",
+          "-prefill-rate",
+          "5.4492",
+          "-load-penalty",
+          "25.319"
+        ],
+        "env": {}
+      }
+    ]
+  },
+  "thermal_state": "not measured",
+  "build_flags": "-- Cache values",
+  "warmup": "sequential 0 requests; included in cache state, excluded from timing",
+  "created_unix": 1798231604.7272632
+}
