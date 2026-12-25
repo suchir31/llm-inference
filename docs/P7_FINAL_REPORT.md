@@ -1,4 +1,8 @@
-# P7 final report (DRAFT, 2026-12-23)
+# P7 final report (DRAFT, 2026-12-23; GPU section updated 2026-12-25)
+
+> **Update 2026-12-25:** a 2x A40 session passed the GPU pilot and ran the 2gpu matrix (42/42
+> runs). Sections Summary, 1, 3 and 7 now include it; details in [GPU_RESULTS.md](GPU_RESULTS.md)
+> (raw records `artifacts/runpod-a40-20261225/`). The RTX 4090 pilot below stays FAIL.
 
 > Draft for review. Written from committed evidence only: every source named below is committed
 > on main (merged 2026-12-23, `261a298`). The cited artifact files were committed with this report, unchanged;
@@ -17,10 +21,13 @@
   matched primary comparison and at every closed-loop load level.
 - **Prefix-aware routing is better than load-only routing inside our own system** across three
   Metal workers sharing one GPU. This is a comparison inside our system, not against llama-server.
-- **CUDA:** the build passed, and the CUDA correctness gate passed on one RTX 4090 of a two-GPU pod
-  (0 of 2,961 adapter-vs-direct failures). **GPU scaling: measured once (1.88x) in a pilot that
-  FAILED its client CPU limit; no passing scaling result.** Routing on GPUs and 4-GPU scaling were
-  **not tested**.
+- **CUDA, 2x A40 (2026-12-25): pilot PASS.** Scaling 1 → 2 GPUs: ours 2.02x (8 requests per GPU)
+  and 1.98x (4 per GPU), llama-server 1.83x and 1.86x; 42/42 matrix runs ok, 1 failed request
+  (HTTP 429, cause unknown). **llama-server wins on latency** (lower TTFT mean in all four matched
+  cells). **Routing on 2 GPUs: little or no clear gain.** Correctness 0 of 2,961 on one A40.
+  **4 GPUs not tested.**
+- **CUDA, 2x RTX 4090 (2026-12-23): pilot FAIL** on client CPU (76.9%, limit 70%); its single
+  scaling measurement (1.88x) is not a passing result. Correctness 0 of 2,961 on one RTX 4090.
 - **Reliability:** 6/6 real-worker fault tests pass; a 7-hour overnight soak passed its checks on a
   host under memory pressure.
 - `ttft-aware` routing is experimental: offline estimator error only, **no live routing result**.
@@ -35,6 +42,7 @@
 | Trajectories changed by batch/cache history (held-out, 51) | 17/51 CPU, 2/51 Metal; 51/51 high-precision controls pass | `docs/NUMERICAL_INVESTIGATION.md` |
 | CUDA correctness gate (rule fixed 2026-12-22: 0 adapter-vs-direct failures) | **0 of 2,961** failed, max abs 0.0. Ran on **one RTX 4090 (GPU 0) of a two-GPU pod**, SmolLM2-1.7B Q4_K_M, 4 retained prompts; one run | result: `artifacts/runpod-rtx4090-20261223/llm-inference/artifacts/scale-cuda-pilot/validate/summary.json`; GPU 0 only: `bench/scale_cuda.py` at bundle commit `096ea66` (`validate` sets `CUDA_VISIBLE_DEVICES=0`) |
 | CUDA strict serving comparisons (reported, not gated) | 37 of 51 fail | same `summary.json` (`serving_strict_failures`) |
+| CUDA correctness gate, A40 (2026-12-25) | **0 of 2,961** failed, max abs 0.0, on one A40 (GPU 0) of a 2x A40 pod; strict serving comparisons 38 of 51 fail (reported, not gated) | `artifacts/runpod-a40-20261225/llm-inference/artifacts/scale-cuda-pilot/validate/summary.json` |
 
 **M1 is an accepted known limit and still FAIL** (user decision 2026-12-23,
 `docs/IMPLEMENTATION_STATUS.md`). It reproduces in upstream llama.cpp alone. Causes, from
@@ -89,7 +97,33 @@ Inside our system, prefix-aware routing lowered TTFT p50 by 35% vs round-robin (
 and 14% vs least-loaded (62.9 vs 73.4 ms) (table above). Three of our workers do not beat one here:
 all three share one GPU.
 
-## 3. GPU result (CUDA) and its limits
+## 3. GPU results (CUDA) and their limits
+
+### 3a. 2x A40, 2026-12-25: pilot PASS, 2gpu matrix 42/42 runs
+
+Full write-up, tables with repeat ranges, and limits: [GPU_RESULTS.md](GPU_RESULTS.md). Source:
+`artifacts/runpod-a40-20261225/llm-inference/artifacts/` (`scale-cuda-pilot/pilot_verdict.json`,
+`scale-cuda-2gpu/runs.jsonl`). Bundle `c75ba62`; driver 595.112.13, CUDA 13.2; 16 CPUs and 100 GB RAM
+(container limits); `/workspace` was not a separate volume (risk accepted by the user).
+
+- **Pilot PASS**, every check: 0 of 2,961 integration failures; 12/12 runs ok, 0 failed requests;
+  ours 2.02x (limit >= 1.7x); client CPU max 2.3% of a core per process and gateway max 12.7%
+  (limit 70%); 26.8 min (limit 60). The first attempt was refused by a pre-run estimate bug, fixed
+  in `c75ba62` (estimate only; no pass rule, limit or measurement changed).
+- **Scaling 1 → 2 GPUs** (median tok/s of 3 repeats): ours 2.02x and 1.98x, llama-server 1.83x and
+  1.86x.
+- **llama-server wins on latency:** lower TTFT mean in all four matched cells (outside the repeat
+  range), much lower TTFT p50, higher tok/s in three of four cells. Ours has the higher tok/s only at
+  2 GPUs, 8 per GPU (134.2 vs 128.6, inside the repeat range).
+- **Routing at 2 GPUs: little or no clear gain.** None at 8 per GPU beyond the repeat range on tok/s,
+  TTFT mean or hit rate; at 4 per GPU, prefix-aware routing raised the hit rate by 5 to 6 points and
+  lowered TTFT mean by 6 to 7% against round-robin, and its TTFT p95 was worse than least-loaded's at
+  both loads.
+- **1 failed request** of 31,258 (HTTP 429 in `B-w2-c16-ours-prefix-load-r2`): cause unknown; the run
+  counts as ok under the existing rules.
+- **Not tested: 4 GPUs** (4-worker scaling, routing at 4 workers and hotspots, Case A).
+
+### 3b. 2x RTX 4090, 2026-12-23: pilot FAIL
 
 One RunPod pod, 2x RTX 4090 24 GB (not the planned L4), driver 595.112.13, CUDA 13.2, 35 vCPUs and
 83 GB RAM (container limits), bundle `096ea66`, `bench/scale_cuda.py pilot`
@@ -99,15 +133,13 @@ One RunPod pod, 2x RTX 4090 24 GB (not the planned L4), driver 595.112.13, CUDA 
 - **CUDA build:** ok (`artifacts/runpod-rtx4090-20261223/pilot-console.log`: `build ok`).
 - **CUDA correctness:** 0 of 2,961 adapter-vs-direct failures, on one RTX 4090 (GPU 0) of the pod
   (section 1).
-- **GPU scaling: measured once (1.88x) in a pilot that FAILED its client CPU limit; no passing
-  scaling result.** The pilot verdict is **FAIL**: client CPU 76.9% of one core in the 2-worker run
+- **RTX 4090 scaling: measured once (1.88x) in a pilot that FAILED its client CPU limit; no passing
+  scaling result on RTX 4090** (the passing result is the A40's, 3a). The pilot verdict is **FAIL**: client CPU 76.9% of one core in the 2-worker run
   of our system, against a limit of 70% (`.../scale-cuda-pilot/pilot_verdict.json`). Not rerun in
   this release. All pilot checks and the four runs are in Appendix A.
-- **Not tested on GPU in this release** (user decision 2026-12-23): the fixed multi-process test
-  client (Mac checks only, `artifacts/client-capacity-20261223/`); the 2gpu matrix (Mac dry run
-  42/42 ok, `artifacts/scale-cuda-2gpu-dryrun/runs.jsonl`, functional only); 4-GPU scaling; routing
-  on GPUs (any policy comparison, hotspots, Case A). The routing expectations in
-  `docs/ROUTING_WORKLOAD_PLAN.md` are simulation only.
+- At the time (2026-12-23) the fixed multi-process client, the 2gpu matrix and routing on GPUs were
+  not tested; all three were then run on the A40 (3a). 4-GPU scaling remains not tested. The routing
+  expectations in `docs/ROUTING_WORKLOAD_PLAN.md` are simulation only.
 
 ## 4. Reliability
 
@@ -153,8 +185,9 @@ median in every cell (e.g. sequential 1.9 vs 6.1 ms; round-robin 8.8 vs 15.0 ms)
 
 - M1 strict test FAIL (accepted known limit for this release).
 - llama-server is faster on the Apple host.
-- **GPU scaling: measured once (1.88x) in a pilot that FAILED its client CPU limit; no passing
-  scaling result.** Routing on GPUs and 4-GPU scaling not tested; the GPU pilot is recorded as FAIL.
+- **GPU:** 1 and 2 GPUs measured only on A40 (pilot PASS); **4 GPUs not tested**. llama-server
+  wins on latency there too; routing on 2 GPUs showed little or no clear gain; 1 failed request
+  (cause unknown). The RTX 4090 pilot stays **FAIL** (1.88x measured once, not a passing result).
 - **Not tested:** Docker execution (Docker absent on the host); network partitions; repeated
   failure sweeps; multi-host.
 - Outputs can vary with batching and cache history.

@@ -11,8 +11,9 @@ statements below describe earlier sessions. The P6 overnight soak passed
 host memory pressure "warning" in 191 of 214 windows, swap peak 17.4 GB);
 multi-host was not executed. CUDA build and the CUDA correctness gate passed on one RTX 4090 (GPU 0) of a 2x RTX 4090 pod
 (0 of 2,961 adapter-vs-direct failures); the 2-GPU pilot stays FAIL on client CPU (76.9%, limit 70%).
-No more GPU runs for this release: the fixed test client on a GPU, the 2gpu matrix, 4-GPU scaling
-and routing on GPUs are not tested. P7 is a draft (docs/P7_FINAL_REPORT.md). M1 still
+*Update 2026-12-25:* one 2x A40 session (user decision replacing the 2026-12-23 one): pilot PASS,
+2gpu matrix 42/42 runs, routing at 2 GPUs with little or no clear gain (docs/GPU_RESULTS.md). The
+RTX 4090 pilot stays FAIL. 4-GPU scaling is not tested. P7 is a draft (docs/P7_FINAL_REPORT.md). M1 still
 fails; no release acceptance is implied.
 
 ## Scope and gates

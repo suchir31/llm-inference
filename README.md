@@ -8,11 +8,35 @@ routes requests across workers using prefix-cache hints and load.
 
 - **Upstream `llama-server` is faster than this system on the Mac** in every matched comparison.
 - **The strict M1 numerical test FAILS.** It is accepted as a known limit and stays strict in the suite.
-- **The one GPU pilot FAILED** its client CPU limit (76.9% of one core; limit 70%).
+- **GPU, 2x A40: the pilot PASSED** and the 1-to-2-GPU matrix ran (42/42 runs). llama-server
+  still wins on latency, and routing on 2 GPUs showed little or no clear gain. **4 GPUs were not
+  tested.** The earlier 2x RTX 4090 pilot stays recorded as FAIL (client CPU 76.9%; limit 70%).
 - **Not done yet:** a clean-checkout rebuild and reproduction, and an external review.
 
-All numbers below come from the [P7 final report](docs/P7_FINAL_REPORT.md), which names the
-committed source file for each one. Current state: [implementation status](docs/IMPLEMENTATION_STATUS.md).
+All numbers below come from the [P7 final report](docs/P7_FINAL_REPORT.md) and
+[GPU results](docs/GPU_RESULTS.md), which name the committed source file for each one. Current
+state: [implementation status](docs/IMPLEMENTATION_STATUS.md).
+
+### GPU at a glance: 2x NVIDIA A40 (2026-12-25)
+
+SmolLM2-1.7B Q4_K_M, about 1,110-token prompts with a shared ~1,000-token prefix, 16 output
+tokens, closed loop, 60 s of load, 3 repeats. Median (min–max) over the repeats; one worker or
+one llama-server per GPU, least-loaded.
+
+| GPUs | Requests per GPU | System | Output tok/s | TTFT mean ms | TTFT p95 ms |
+|---|---|---|---|---|---|
+| 1 | 8 | this system | 66.6 (65.9–69.3) | 867 (825–874) | 1345 (1317–1352) |
+| 1 | 8 | llama-server | 70.3 (61.6–71.3) | **530** (511–611) | 1312 (1224–1474) |
+| 2 | 8 | this system | 134.2 (129.3–136.7) | 862 (843–898) | 1375 (1372–1398) |
+| 2 | 8 | llama-server | 128.6 (120.3–134.3) | **559** (509–606) | 1443 (1340–1468) |
+| 1 | 4 | this system | 64.5 (62.6–64.9) | 420 (414–435) | 648 (647–658) |
+| 1 | 4 | llama-server | **73.8** (72.1–74.9) | **341** (339–351) | **618** (594–625) |
+| 2 | 4 | this system | 127.5 (125.6–129.3) | 427 (423–437) | 781 (712–815) |
+| 2 | 4 | llama-server | **137.5** (134.2–139.5) | **361** (360–372) | **658** (611–666) |
+
+Bold: llama-server better, outside the repeat range. Scaling 1 → 2 GPUs: this system 2.02x and
+1.98x, llama-server 1.83x and 1.86x. One request of 31,258 failed (HTTP 429, cause unknown). The
+pod had no separate `/workspace` volume. Routing table and limits: [GPU results](docs/GPU_RESULTS.md).
 
 ## Architecture
 
@@ -97,16 +121,18 @@ llama-server ran with `--cache-ram 0`.
 |---|---|
 | Adapter vs direct upstream llama.cpp logits (held-out) | 3,915/3,915 equal on CPU and on Metal |
 | **M1 strict test** (1-token vs 32-token prefill, limit 1e-3) | **FAIL**: max abs 0.882731 (CPU); 0.032097 with full Metal offload |
-| CUDA correctness gate (one RTX 4090) | 0 of 2,961 adapter-vs-direct failures |
+| CUDA correctness gate (one RTX 4090; one A40) | 0 of 2,961 adapter-vs-direct failures on each |
 
 ### GPU (CUDA)
 
-One pod with 2x RTX 4090. The CUDA build passed, and the correctness gate passed on one of its
-GPUs. The 2-GPU pilot is recorded as **FAIL**: client CPU reached 76.9% of one core, against a
-limit of 70%. Its single scaling measurement (1.88x from 1 to 2 workers) is therefore not a passing
-result. **Routing on GPUs and 4-GPU scaling were not tested**, and there is no passing GPU scaling
-result. The pilot's raw runs are in Appendix A of the [P7 report](docs/P7_FINAL_REPORT.md),
-together with the reasons they must not be quoted as a result.
+- **2x A40 (2026-12-25): pilot PASS** (every check; client CPU max 2.3% of a core per process),
+  then the 2gpu matrix, 42/42 runs ok (table above). Routing at 2 GPUs: no clear gain at 8 requests
+  per GPU; at 4 per GPU prefix-aware routing raised the prefix-hit rate by 5 to 6 points and lowered
+  TTFT mean by 6 to 7% against round-robin, but its TTFT p95 was worse than least-loaded's at both
+  loads. **4 GPUs were not tested.** Details: [GPU results](docs/GPU_RESULTS.md).
+- **2x RTX 4090 (2026-12-23): pilot FAIL.** Client CPU reached 76.9% of one core, against a limit
+  of 70%, so its single scaling measurement (1.88x) is not a passing result. Its raw runs are in
+  Appendix A of the [P7 report](docs/P7_FINAL_REPORT.md), with the reasons they must not be quoted.
 
 ### Reliability
 
@@ -127,8 +153,8 @@ together with the reasons they must not be quoted as a result.
   36/51 held-out strict comparisons failing, so it is not used
   ([investigation](docs/NUMERICAL_INVESTIGATION.md); raw evidence at tags `m1-diag-kernel-paths`
   and `m1-diag-metal-paths`).
-- **GPU pilot FAILED** its client CPU limit; no passing GPU scaling result; routing on GPUs and
-  4-GPU scaling not tested.
+- **GPU:** measured on 1 and 2 A40s only; **4 GPUs not tested**. llama-server wins on latency
+  there too; routing on 2 GPUs showed little or no clear gain. The RTX 4090 pilot stays FAIL.
 - **Not done:** clean-checkout rebuild and reproduction; external review.
 - **Not tested:** Docker execution, network partitions, repeated failure sweeps, multi-host.
 - Outputs can vary with batching and cache history (held-out: 17/51 CPU and 2/51 Metal

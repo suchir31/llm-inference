@@ -1,7 +1,9 @@
 # 2-GPU session plan (written 2026-12-23, before any 2-GPU run)
 
-> **Not run (user decision, 2026-12-23):** no more GPU runs for this release. This plan and
-> `--mode 2gpu` are kept for a later session; nothing below was measured on a GPU.
+> **Run on 2x A40, 2026-12-25:** pilot PASS, then `scale_cuda.py all --mode 2gpu`, 42/42 runs.
+> Results: [GPU_RESULTS.md](GPU_RESULTS.md). This plan was written before the run and is unchanged
+> below; the simulated predictions in it are not results. (Earlier note, 2026-12-23: "Not run; no
+> more GPU runs for this release", replaced by the user's decision for the A40 session.)
 
 The GPU session uses **one pod with 2 GPUs**, not 4. Unchanged: engine and gateway code, pass
 rules and thresholds, 60 s of load per run, 3 repetitions, and the measurement settings in

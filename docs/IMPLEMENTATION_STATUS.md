@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 2026-12-23. Current state first; history (newest first) below. Specification:
+Last updated 2026-12-25. Current state first; history (newest first) below. Specification:
 user brief plus the 11-page `Distributed_LLM_Serving_Architecture.pdf` (reviewed in the
 first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 
@@ -21,15 +21,21 @@ first session; not available since) and [PHASE2_PLAN.md](../PHASE2_PLAN.md).
 | Retained prompts | `--retained` flag, **default 4**; R = 8 **not accepted, cause not established** (margin change 0.0228 > 0.018982 in 3 scenarios). **All Mac results: 4 retained** | [RETAINED_PROMPTS.md](RETAINED_PROMPTS.md) |
 | Routing workload (GPU plan, R = 4) | 📝 Plan + Mac dry run; nothing rented. Gate passed (prefix-load +22/+41 pt over RR) with tenant = group (confirmed); llama-server at its default `--cache-ram 8192` (confirmed; earlier runs: 0); routing calibrated once on one worker before the matrix; hotspot simulation; 84 runs, est. 12.1 GPU-h (guard 16); host >= 64 GB RAM | [ROUTING_WORKLOAD_PLAN.md](ROUTING_WORKLOAD_PLAN.md) |
 | CUDA build + correctness | ✅ **Done on one RTX 4090 (GPU 0) of a 2x RTX 4090 pod** (RunPod, 2026-12-23, bundle `096ea66`, SmolLM2-1.7B Q4_K_M, CUDA 13.2): `build ok`; validate (hard gate, rule fixed 2026-12-22): **0 of 2,961** adapter-vs-direct integration comparisons failed, max abs 0.0. Reported, not gated: 37 of 51 strict serving comparisons fail, as on Metal (M1 known limit). One run, one GPU model; not repeated | `artifacts/runpod-rtx4090-20261223/pilot-console.log`, `.../llm-inference/artifacts/scale-cuda-pilot/validate/summary.json` |
-| GPU pilot + host setup | ❌ **RTX 4090 pilot FAIL** (RunPod, 2x RTX 4090, 2026-12-23, ~29 min, ~$0.90): client CPU 76.9% of one core in the 2-worker ours run (rule < 70%, unchanged); validate 0/2,961 integration failures, 800/800 requests ok, ours scaling 1.88x (llama-server 2.25x), 11.1 min. Limits: 6.5–35 s runs, 1 rep, whole-process CPU window, 1 s `ps` resolution for the gateway, RTX 4090 not L4. New measurement settings written before any rerun (60 s load, 3 reps, multi-process client, per-process CPU from `/proc`), branch `measure/client-cpu`. **Stays FAIL for this release:** no rerun (user decision 2026-12-23, no more GPU runs) | [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md), [GPU_PILOT_RUNBOOK_RUNPOD.md](GPU_PILOT_RUNBOOK_RUNPOD.md), `artifacts/runpod-rtx4090-20261223/` |
+| CUDA correctness (A40) | ✅ **0 of 2,961** adapter-vs-direct failures, max abs 0.0, on one A40 (GPU 0) of a 2x A40 pod (RunPod, 2026-12-25, bundle `c75ba62`). Reported, not gated: 38 of 51 strict serving comparisons fail (M1 known limit) | [GPU_RESULTS.md](GPU_RESULTS.md), `artifacts/runpod-a40-20261225/` |
+| GPU pilot, 2x A40 | ✅ **PASS** (2026-12-25): every check passed. Ours 2.02x (66.6 → 134.2 tok/s, median of 3), llama-server 1.83x; 12/12 runs ok, 7,603/7,603 requests; client CPU max 2.3% of a core per process, gateway max 12.7% (limit 70%); 26.8 min (limit 60). First attempt refused by a pre-run estimate bug, fixed in `c75ba62` (estimate only; no pass rule, limit or measurement changed). `/workspace` was not a separate volume (risk accepted by the user) | [GPU_RESULTS.md](GPU_RESULTS.md) |
+| GPU pilot + host setup | ❌ **RTX 4090 pilot FAIL** (RunPod, 2x RTX 4090, 2026-12-23, ~29 min, ~$0.90): client CPU 76.9% of one core in the 2-worker ours run (rule < 70%, unchanged); validate 0/2,961 integration failures, 800/800 requests ok, ours scaling 1.88x (llama-server 2.25x), 11.1 min. Limits: 6.5–35 s runs, 1 rep, whole-process CPU window, 1 s `ps` resolution for the gateway, RTX 4090 not L4. New measurement settings written before any rerun (60 s load, 3 reps, multi-process client, per-process CPU from `/proc`), branch `measure/client-cpu`. **Stays FAIL:** not rerun on RTX 4090; the 2026-12-25 A40 pilot is a separate result on different hardware and is not combined with it | [GPU_PILOT_RTX4090_20261223.md](GPU_PILOT_RTX4090_20261223.md), [GPU_PILOT_RUNBOOK_RUNPOD.md](GPU_PILOT_RUNBOOK_RUNPOD.md), `artifacts/runpod-rtx4090-20261223/` |
 | Merge (2026-12-22) | ✅ `fix/gateway-limits-pacing` merged into main before the overnight soak; gate 4w@500 tok/s 91.4/91.2/91.3% (median 91.3%); all suites pass except the known M1 | `artifacts/bottleneck-merge-gate/`, `artifacts/merge-tests/` |
-| CUDA scaling test | ⛔ **Not tested in this release** (user decision 2026-12-23: no more GPU runs). **Not tested on GPU:** (1) the fixed multi-process test client (Mac checks only); (2) the 2gpu matrix (`--mode 2gpu`, 42 runs; Mac dry run 42/42 ok only); (3) 4-GPU scaling; (4) routing on GPUs (any policy comparison, at 2 or 4 workers, including hotspots and Case A). The only GPU performance data is the failed pilot's 4 single runs, above | [GPU_2GPU_PLAN.md](GPU_2GPU_PLAN.md), `bench/scale_cuda.py`, `artifacts/scale-cuda-2gpu-dryrun/` |
+| CUDA scaling test | 🟡 **1 and 2 GPUs measured on 2x A40** (2026-12-25, `scale_cuda.py all --mode 2gpu`): 42/42 runs ok, 1 failed request (HTTP 429, cause unknown) in 31,258. Scaling 1 → 2 GPUs: ours 2.02x (8 per GPU) and 1.98x (4 per GPU), llama-server 1.83x and 1.86x. **llama-server wins on latency:** lower TTFT mean in all four matched cells, higher tok/s in three. **Routing at 2 GPUs: little or no clear gain** (no clear gain at 8 per GPU; at 4 per GPU hit rate +5 to 6 points and TTFT mean −6 to −7% vs round-robin; TTFT p95 worse than least-loaded at both loads). **Not tested: 4 GPUs** (4-worker scaling, routing at 4 workers and hotspots, Case A) | [GPU_RESULTS.md](GPU_RESULTS.md), `artifacts/runpod-a40-20261225/` |
 | P7 final report | 📝 **Draft** (2026-12-23), committed evidence only; not yet reviewed or approved | [P7_FINAL_REPORT.md](P7_FINAL_REPORT.md) |
 | Release (M4) | ❌ Not release-ready | |
 
-### GPU scope for this release (user decision, 2026-12-23)
+### GPU scope for this release
 
-No more GPU runs for this release. **Done on GPU:** CUDA build and the CUDA correctness gate on
+*2026-12-25:* the user replaced the 2026-12-23 decision for one 2x A40 session: pilot PASS and
+the 2gpu matrix, 42/42 runs ([GPU_RESULTS.md](GPU_RESULTS.md)). 4 GPUs remain not tested. The
+paragraph below is the 2026-12-23 state, kept for the record.
+
+*2026-12-23:* No more GPU runs for this release. **Done on GPU:** CUDA build and the CUDA correctness gate on
 one RTX 4090 (GPU 0) of a 2x RTX 4090 pod (0 of 2,961 adapter-vs-direct comparisons failed). **Recorded as FAIL and not rerun:**
 the 2-GPU pilot (client CPU 76.9% of one core; limit 70%, unchanged). **Not tested on GPU:** the
 fixed multi-process test client, the 2gpu matrix, 4-GPU scaling, and routing on GPUs. The
@@ -73,7 +79,7 @@ exists as a draft ([P7_FINAL_REPORT.md](P7_FINAL_REPORT.md)), pending review.
 
 No numerical test is disabled; the strict real-model command is expected to exit nonzero.
 
-## Milestone checklist (updated 2026-12-23)
+## Milestone checklist (updated 2026-12-25)
 
 ### M0 — feasibility and foundation
 - [x] Hardware and compiler inspection: Apple Silicon arm64, 16 GiB, 10 cores, macOS 25.5.0; Apple Clang 21.0.0; CMake 4.5.1; Python 3.9.6.
@@ -128,7 +134,8 @@ No numerical test is disabled; the strict real-model command is expected to exit
 - [x] Initial matched single-server comparison and report, including negative TPOT and routing results.
 - [x] Matched one- and three-server upstream `llama-server` pools (P1).
 - [x] CUDA build and CUDA correctness gate on one RTX 4090 (GPU 0) of a 2x RTX 4090 pod: 0 of 2,961 adapter-vs-direct failures (2026-12-23, `artifacts/runpod-rtx4090-20261223/`).
-- [ ] GPU performance evidence: 2-GPU pilot **FAIL** (client CPU 76.9%, limit 70%). Not tested on GPU in this release (user decision 2026-12-23): the fixed test client, the 2gpu matrix, 4-GPU scaling, routing on GPUs.
+- [x] 2-GPU performance evidence: 2x A40 pilot **PASS** and 2gpu matrix 42/42 runs (2026-12-25, [GPU_RESULTS.md](GPU_RESULTS.md)). The 2x RTX 4090 pilot (2026-12-23) stays **FAIL** (client CPU 76.9%, limit 70%).
+- [ ] 4-GPU scaling and routing at 4 workers (including hotspots and Case A): not tested.
 - [ ] Final release report (P7). Draft written 2026-12-23 ([P7_FINAL_REPORT.md](P7_FINAL_REPORT.md)); not reviewed or approved.
 - [ ] Docker execution (Docker absent), independent clean-checkout reproduction and external reviewer sign-off.
 
@@ -138,7 +145,7 @@ Single host; no authenticated multitenancy, TLS, etcd, KV replication, request d
 
 ## Disposition
 
-M0 operational feasibility is demonstrated on CPU and Metal. M1 has substantial working functionality but its strict real-model numerical gate is not passed. M2/M3 have tested implementations and reduced evaluation campaigns. M4 is not release-ready. No PR or patch was submitted. One paid GPU pod was used once (RunPod, 2x RTX 4090, 2026-12-23, ~$0.90) for the 2-GPU pilot, recorded as FAIL; on that pod the CUDA build and the CUDA correctness gate passed (0 of 2,961). No further GPU runs are planned for this release; GPU scaling and routing are not tested. All other runs were local. Raw evidence is archived under artifacts/.
+M0 operational feasibility is demonstrated on CPU and Metal. M1 has substantial working functionality but its strict real-model numerical gate is not passed. M2/M3 have tested implementations and reduced evaluation campaigns. M4 is not release-ready. No PR or patch was submitted. Two paid GPU sessions were used. RunPod 2x RTX 4090 (2026-12-23, ~$0.90): 2-GPU pilot recorded as FAIL; CUDA build and correctness gate passed (0 of 2,961). RunPod 2x A40 (2026-12-25, $1.19/h): pilot PASS and the 2gpu matrix, 42/42 runs; correctness 0 of 2,961 ([GPU_RESULTS.md](GPU_RESULTS.md)). 4-GPU scaling and routing are not tested. All other runs were local. Raw evidence is archived under artifacts/.
 
 ## History (newest first)
 
