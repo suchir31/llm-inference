@@ -100,6 +100,7 @@ CLIENT_SLOTS_PER_PROCESS = 4  # run.py --processes = ceil(concurrency / 4)
 TRACE_REQ_S_PER_WORKER = {'B': 30, 'A': 80}
 SETUP_H = 0.9         # preflight + model download + two CUDA builds + validation + calibration (assumed)
 SETUP_H_AFTER_PILOT = 0.15  # same host after the pilot: incremental builds, validation; calibration adopted
+PILOT_SETUP_H = 0.25  # pilot before its runs: preflight, model, builds, validate, calibrate (2026-12-23 pod: 6-8 min)
 
 
 class Cfg:
@@ -225,7 +226,7 @@ def pilot_runs_adoptable(c, routing_flags=None):
 
 
 def estimate(c):
-    used = pilot_gpu_hours_here(c); setup = SETUP_H_AFTER_PILOT if used else SETUP_H
+    used = pilot_gpu_hours_here(c); setup = SETUP_H_AFTER_PILOT if used else (PILOT_SETUP_H if c.pilot else SETUP_H)
     adopt = pilot_runs_adoptable(c)
     xs = [x for x in cells(c) if name(x) not in adopt]; run_h = sum(run_seconds(c, x) for x in xs) / 3600; wall_h = run_h + setup
     if c.two:
